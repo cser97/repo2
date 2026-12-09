@@ -1,10 +1,10 @@
 # 🚀 Modern Data Engineering: SQL, Python, Databricks & Microsoft Fabric Playbook
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
-[![SQL](https://img.shields.io/badge/SQL-ANSI%20%7C%20DuckDB-yellow.svg)](notebooks/sql/01_ddl_dml_and_indexing.md)
-[![Databricks](https://img.shields.io/badge/Azure%20Databricks-Unity%20Catalog%20%7C%20Delta-orange.svg)](notebooks/databricks/01_adb_unity_catalog_and_ingestion.md)
-[![Fabric](https://img.shields.io/badge/Microsoft%20Fabric-Delta%20Lake%20%7C%20PySpark-0078D4.svg)](notebooks/fabric/01_fabric_ddl_and_ingestion.md)
-[![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20%7C%20Vertex%20AI-4285F4.svg)](notebooks/gemini/01_gemini_core_sdk_syntax.md)
+[![SQL](https://img.shields.io/badge/SQL-ANSI%20%7C%20DuckDB-yellow.svg)](sql/01_ddl_dml_and_indexing.md)
+[![Databricks](https://img.shields.io/badge/Azure%20Databricks-Unity%20Catalog%20%7C%20Delta-orange.svg)](databricks/01_adb_unity_catalog_and_ingestion.md)
+[![Fabric](https://img.shields.io/badge/Microsoft%20Fabric-Delta%20Lake%20%7C%20PySpark-0078D4.svg)](fabric/01_fabric_ddl_and_ingestion.md)
+[![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20%7C%20Vertex%20AI-4285F4.svg)](gemini/01_gemini_core_sdk_syntax.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 An enterprise-grade, 100% comprehensive **Production Code Syntax & Quick Revision Guide** 
@@ -69,55 +69,58 @@ flowchart TD
 ## 📁 Repository Structure
 
 ```
-data-engineering-playbook/
-├── notebooks/
-│   ├── sql/
-│   │   ├── 01_ddl_dml_and_indexing.md             # 🗄️ Guide 1: DDL, Constraints, 6 Indexes, DML & Upsert
-│   │   ├── 02_queries_joins_aggregations.md        # 🗄️ Guide 2: DQL, Operators, Math/Date, Joins & Sets
-│   │   ├── 03_subqueries_ctes_window_functions.md    # 🗄️ Guide 3: Subqueries, Chained CTEs, Windows, TCL
-│   │   ├── 04_lakehouse_duckdb_patterns.md        # 🗄️ Guide 4: Query Plans, DuckDB, QUALIFY, MERGE INTO
-│   │   └── archive/                               # Raw .ipynb archive
-│   │
-│   ├── python/
-│   │   ├── 01_core_syntax_and_structures.md       # 🐍 Guide 1: Types, Walrus, Collections, Comprehensions
-│   │   ├── 02_control_flow_and_functions.md       # 🐍 Guide 2: Loops, *args/**kwargs, Lambdas, Exceptions
-│   │   ├── 03_io_concurrency_and_regex.md         # 🐍 Guide 3: Context Managers, Threads, Pathlib, Regex
-│   │   ├── 04_pandas_for_data_engineering.md      # 🐍 Guide 4: Ingestion, Missing Data, Typing, Joins
-│   │   ├── 05_nlp_and_text_processing.md          # 🐍 Guide 5: Distributed NLP, Arrow UDFs, HF & ROUGE
-│   │   └── archive/                               # Raw .ipynb archive
-│   │
-│   ├── fabric/
-│   │   ├── 01_fabric_ddl_and_ingestion.md         # 🔷 Guide 1: Liquid Clustering, Constraints, Auto Loader
-│   │   ├── 02_fabric_transformations_scd_and_cdc.md # 🔷 Guide 2: CTEs, Quarantining, SCD Type 1 & 2, CDC
-│   │   ├── 03_fabric_delta_tuning_and_governance.md # 🔷 Guide 3: Explain Plans, Time Travel, V-Order, RLS
-│   │   ├── 04_fabric_runtime_orchestration_and_utilities.md # 🔷 Guide 4: %%configure, mssparkutils, High Concurrency
-│   │   ├── 05_fabric_semantic_link_onelake_and_realtime.md # 🔷 Guide 5: Semantic Link, Shortcuts & Sizing
-│   │   ├── fabric_production_code_syntax.md       # 📋 Master Microsoft Fabric Production Code Syntax Reference
-│   │   └── archive/                               # Raw .ipynb archive
-│   │
-│   ├── databricks/
-│   │   ├── 01_adb_unity_catalog_and_ingestion.md  # 🧱 Guide 1: Unity Catalog, Auto Loader, Corrupt Records
-│   │   ├── 02_adb_transformations_complex_types_and_scd.md # 🧱 Guide 2: Complex Types, Deduplication, SCD-1 & 2, CDF
-│   │   ├── 03_adb_performance_tuning_and_optimization.md # 🧱 Guide 3: Liquid Clustering, AQE, Photon, Streaming
-│   │   ├── 04_adb_lakeflow_sdp_and_devops.md      # 🧱 Guide 4: Lakeflow SDP, Expectations, DABs databricks.yml
-│   │   ├── 05_adb_rag_and_foundation_models.md    # 🧱 Guide 5: Foundation Models, FAISS Indexing & RAG
-│   │   ├── 06_adb_transformers_and_lora_finetuning.md # 🧱 Guide 6: HF Pipelines, PyTorch & LoRA Fine-Tuning
-│   │   ├── 07_adb_multiagent_and_model_serving.md # 🧱 Guide 7: Multi-Agent ReAct, Tool Calling & MLflow Serving
-│   │   ├── 08_adb_enterprise_production_systems.md # 🧱 Guide 8: Synapse Views, BCDR, BizDART, AutoHeal & Celonis
-│   │   ├── 09_adb_mlops_feature_store_and_governance.md # 🧱 Guide 9: Feature Store, Delta Time Travel, Drift & AI Governance
-│   │   ├── pyspark_adb_notes.md                   # 📋 Core PySpark & Databricks Concept Notes
-│   │   ├── databricks_production_code_syntax.md   # 📋 Master Azure Databricks Production Code Syntax Reference
-│   │   └── archive/                               # Raw .ipynb archive
-│   │
-│   └── gemini/
-│       ├── 01_gemini_core_sdk_syntax.md           # 🤖 Guide 1: Dual Auth, Streaming, Zero/Few-Shot, Hyperparams
-│       ├── 02_gemini_multimodal_and_tools_syntax.md # 🤖 Guide 2: Vision Analysis, Grounding, Code Execution
-│       ├── 03_gemini_structured_outputs_and_json_syntax.md # 🤖 Guide 3: Pydantic Schemas, Enums, Function Calling
-│       ├── 04_gemini_chat_and_streaming_apps_syntax.md # 🤖 Guide 4: Stateful Chat, Streamlit Streaming, Docker
-│       ├── 05_bigquery_vector_search_and_ml_syntax.md # 🤖 Guide 5: Object Tables, Embeddings, VECTOR_SEARCH
-│       ├── gcp_portal_hands_on_procedures.md      # 📋 Complete GCP Web Console Guide (APIs, IAM, BigQuery)
-│       ├── README.md                              # 📖 Track Architecture & Getting Started Guide
-│       └── archive/                               # Raw .ipynb archive
+repo2/
+├── sql/
+│   ├── 01_ddl_dml_and_indexing.md                 # 🗄️ Guide 1: DDL, Constraints, 6 Indexes, DML & Upsert
+│   ├── 02_queries_joins_aggregations.md           # 🗄️ Guide 2: DQL, Operators, Math/Date, Joins & Sets
+│   ├── 03_subqueries_ctes_window_functions.md     # 🗄️ Guide 3: Subqueries, Chained CTEs, Windows, TCL
+│   ├── 04_lakehouse_duckdb_patterns.md            # 🗄️ Guide 4: Query Plans, DuckDB, QUALIFY, MERGE INTO
+│   └── archive/                                   # Raw .ipynb archive
+│
+├── python/
+│   ├── 01_core_syntax_and_structures.md           # 🐍 Guide 1: Types, Walrus, Collections, Comprehensions
+│   ├── 02_control_flow_and_functions.md           # 🐍 Guide 2: Loops, *args/**kwargs, Lambdas, Exceptions
+│   ├── 03_io_concurrency_and_regex.md             # 🐍 Guide 3: Context Managers, Threads, Pathlib, Regex
+│   ├── 04_pandas_for_data_engineering.md          # 🐍 Guide 4: Ingestion, Missing Data, Typing, Joins
+│   ├── 05_nlp_and_text_processing.md              # 🐍 Guide 5: Distributed NLP, Arrow UDFs, HF & ROUGE
+│   └── archive/                                   # Raw .ipynb archive
+│
+├── fabric/
+│   ├── 01_fabric_ddl_and_ingestion.md             # 🔷 Guide 1: Liquid Clustering, Constraints, Auto Loader
+│   ├── 02_fabric_transformations_scd_and_cdc.md   # 🔷 Guide 2: CTEs, Quarantining, SCD Type 1 & 2, CDC
+│   ├── 03_fabric_delta_tuning_and_governance.md   # 🔷 Guide 3: Explain Plans, Time Travel, V-Order, RLS
+│   ├── 04_fabric_runtime_orchestration_and_utilities.md # 🔷 Guide 4: %%configure, mssparkutils, High Concurrency
+│   ├── 05_fabric_semantic_link_onelake_and_realtime.md  # 🔷 Guide 5: Semantic Link, Shortcuts & Sizing
+│   ├── fabric_production_code_syntax.md           # 📋 Master Microsoft Fabric Production Code Syntax Reference
+│   └── archive/                                   # Raw .ipynb archive
+│
+├── databricks/
+│   ├── 01_adb_unity_catalog_and_ingestion.md      # 🧱 Guide 1: Unity Catalog, Auto Loader, Corrupt Records
+│   ├── 02_adb_transformations_complex_types_and_scd.md # 🧱 Guide 2: Complex Types, Deduplication, SCD-1 & 2, CDF
+│   ├── 03_adb_performance_tuning_and_optimization.md   # 🧱 Guide 3: Liquid Clustering, AQE, Photon, Streaming
+│   ├── 04_adb_lakeflow_sdp_and_devops.md          # 🧱 Guide 4: Lakeflow SDP, Expectations, DABs databricks.yml
+│   ├── 05_adb_rag_and_foundation_models.md        # 🧱 Guide 5: Foundation Models, FAISS Indexing & RAG
+│   ├── 06_adb_transformers_and_lora_finetuning.md # 🧱 Guide 6: HF Pipelines, PyTorch & LoRA Fine-Tuning
+│   ├── 07_adb_multiagent_and_model_serving.md     # 🧱 Guide 7: Multi-Agent ReAct, Tool Calling & MLflow Serving
+│   ├── 08_adb_enterprise_production_systems.md    # 🧱 Guide 8: Synapse Views, BCDR, BizDART, AutoHeal & Celonis
+│   ├── 09_adb_mlops_feature_store_and_governance.md # 🧱 Guide 9: Feature Store, Delta Time Travel, Drift & AI Governance
+│   ├── pyspark_adb_notes.md                       # 📋 Core PySpark & Databricks Concept Notes
+│   ├── databricks_production_code_syntax.md       # 📋 Master Azure Databricks Production Code Syntax Reference
+│   └── archive/                                   # Raw .ipynb archive
+│
+├── gemini/
+│   ├── 01_gemini_core_sdk_syntax.md               # 🤖 Guide 1: Dual Auth, Streaming, Zero/Few-Shot, Hyperparams
+│   ├── 02_gemini_multimodal_and_tools_syntax.md   # 🤖 Guide 2: Vision Analysis, Grounding, Code Execution
+│   ├── 03_gemini_structured_outputs_and_json_syntax.md # 🤖 Guide 3: Pydantic Schemas, Enums, Function Calling
+│   ├── 04_gemini_chat_and_streaming_apps_syntax.md     # 🤖 Guide 4: Stateful Chat, Streamlit Streaming, Docker
+│   ├── 05_bigquery_vector_search_and_ml_syntax.md # 🤖 Guide 5: Object Tables, Embeddings, VECTOR_SEARCH
+│   ├── GCP_PORTAL_HANDS_ON_PROCEDURES.md          # 📋 Complete GCP Web Console Guide (APIs, IAM, BigQuery)
+│   ├── gcp_foundations_qna.md                     # ❓ GCP Foundations Q&A
+│   ├── README.md                                  # 📖 Track Architecture & Getting Started Guide
+│   └── archive/                                   # Raw .ipynb archive
+│
+├── data/                                          # Sample datasets
+├── scripts/                                       # Notebook verification scripts
 │
 ├── requirements.txt                               # Pinned dependencies
 ├── .gitignore                                     # Clean git exclusions
@@ -126,7 +129,7 @@ data-engineering-playbook/
 
 ---
 
-## 🗄️ 1. Master SQL Curriculum (`notebooks/sql/`)
+## 🗄️ 1. Master SQL Curriculum (`sql/`)
 
 A complete, self-contained SQL curriculum utilizing Python's built-in **in-memory SQLite** engine and 
 high-performance **DuckDB** for analytical warehouse patterns.
@@ -140,7 +143,7 @@ high-performance **DuckDB** for analytical warehouse patterns.
 
 ---
 
-## 🐍 2. Python for Data Engineering Curriculum (`notebooks/python/`)
+## 🐍 2. Python for Data Engineering Curriculum (`python/`)
 
 Focuses on high-performance data ingestion, string parsing, concurrency,
 Pandas pipelines, and distributed text engineering.
@@ -155,7 +158,7 @@ Pandas pipelines, and distributed text engineering.
 
 ---
 
-## 🔷 3. Microsoft Fabric Production Curriculum (`notebooks/fabric/`)
+## 🔷 3. Microsoft Fabric Production Curriculum (`fabric/`)
 
 Extracted directly from real-world enterprise engineering projects and production pipelines.
 
@@ -168,12 +171,12 @@ Extracted directly from real-world enterprise engineering projects and productio
 | **`05_fabric_semantic_link_onelake_and_realtime.md`** | **Semantic Link & OneLake Shortcuts** | Semantic Link (`sempy.fabric`), Best Practice Analyzer (BPA), Direct Lake cache warming (`sempy_labs`), OneLake shortcuts, and engine decision matrix. |
 
 > 📋 **Comprehensive Quick Reference**:
-> See [`notebooks/fabric/fabric_production_code_syntax.md`](notebooks/fabric/fabric_production_code_syntax.md)
+> See [`fabric/fabric_production_code_syntax.md`](fabric/fabric_production_code_syntax.md)
 > for the master Fabric production code syntax reference.
 
 ---
 
-## 🧱 4. Azure Databricks (ADB) Production Curriculum (`notebooks/databricks/`)
+## 🧱 4. Azure Databricks (ADB) Production Curriculum (`databricks/`)
 
 Extracted from real-world enterprise engineering projects covering
 Unity Catalog, Lakeflow pipelines, foundation models, fine-tuning,
@@ -192,14 +195,14 @@ and production architectures.
 | **`09_adb_mlops_feature_store_and_governance.md`** | **MLOps, Feature Store & Governance** | Feature Engineering pipelines (batch/stream), Delta time travel versioning, Vector Search sync, PSI drift detection, and AI audit logging. |
 
 > 📋 **Comprehensive Quick References**:
-> * [databricks_production_code_syntax.md](notebooks/databricks/databricks_production_code_syntax.md)
+> * [databricks_production_code_syntax.md](databricks/databricks_production_code_syntax.md)
 >   (Master Syntax Reference)
-> * [pyspark_adb_notes.md](notebooks/databricks/pyspark_adb_notes.md)
+> * [pyspark_adb_notes.md](databricks/pyspark_adb_notes.md)
 >   (Core Architecture Notes)
 
 ---
 
-## 🤖 5. Gemini & Generative AI Production Curriculum (`notebooks/gemini/`)
+## 🤖 5. Gemini & Generative AI Production Curriculum (`gemini/`)
 
 Step-by-step guides covering Google GenAI SDK patterns, multimodal prompt engineering, and BigQuery vector search.
 
