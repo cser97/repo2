@@ -119,6 +119,10 @@ repo2/
 │   ├── README.md                                  # 📖 Track Architecture & Getting Started Guide
 │   └── archive/                                   # Raw .ipynb archive
 │
+├── .agents/
+│   └── skills/
+│       └── shivam-svg-graphics/
+│           └── SKILL.md                           # 🎨 SVG & Visual Diagram Reference Skill
 ├── data/                                          # Sample datasets
 ├── scripts/                                       # Notebook verification scripts
 │
