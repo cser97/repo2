@@ -123,7 +123,6 @@ repo2/
 │   └── skills/
 │       └── shivam-svg-graphics/
 │           └── SKILL.md                           # 🎨 SVG & Visual Diagram Reference Skill
-├── data/                                          # Sample datasets
 ├── scripts/                                       # Notebook verification scripts
 │
 ├── requirements.txt                               # Pinned dependencies

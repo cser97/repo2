@@ -20,6 +20,7 @@ Thumbs.db
 
 # Scratch & Temporary outputs
 scratch/
+.pytest_cache/
 test_*.parquet
 *.parquet
 
