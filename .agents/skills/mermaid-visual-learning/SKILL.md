@@ -10,7 +10,15 @@ Use this skill when someone wants to learn an unfamiliar subject and a visual ma
 ## Teaching approach
 
 1. **Set a clear learning goal.** Start with one sentence describing what the learner will understand or be able to do.
-2. **Choose a useful visual shape.** Use a Mermaid `flowchart` for steps, decisions, or connected parts; use a `sequenceDiagram` for interactions over time; use a `mindmap` for a topic with branches; use a `stateDiagram-v2` for changing states. Prefer the simplest diagram that explains the subject.
+2. **Choose the best visual shape.** Match the diagram type to what you're teaching:
+   - `flowchart` (`TD` / `LR`): workflows, data pipelines, decisions, system architecture
+   - `sequenceDiagram`: API calls, auth flows (OAuth2/OIDC), service-to-service messages over time
+   - `gitGraph`: Git branches, commits, pull requests, and merges (CI/CD & DevOps)
+   - `erDiagram`: database tables, keys, and relationships (SQL / Lakehouse schemas)
+   - `block-beta`: layered architectures (Bronze $\rightarrow$ Silver $\rightarrow$ Gold, system stacks)
+   - `stateDiagram-v2`: lifecycle states (job pending $\rightarrow$ running $\rightarrow$ failed/succeeded)
+   - `mindmap` / `timeline` / `quadrantChart`: topic branches, ordered stages, or trade-off comparisons
+   *(If a topic needs custom icons, animations, or rich visual layouts beyond Mermaid, use `shivam-svg-graphics`.)*
 3. **Build from familiar to unfamiliar.** Introduce the core idea first, then show how the important pieces connect. Use everyday language in labels and define necessary technical terms.
 4. **Keep the diagram learnable.** Show one main idea per diagram. Aim for roughly 5–12 nodes; split a larger subject into an overview and smaller diagrams rather than shrinking text or creating a wall of detail. Label meaningful relationships and decision branches.
 5. **Walk through the visual.** Explain the diagram in its natural reading order. Describe why the important connections exist and what changes when a branch is taken.
@@ -39,18 +47,28 @@ For broad subjects, begin with a small roadmap and teach one useful slice at a t
 - Keep diagrams useful in plain-text form and do not rely on color, emojis, or styling to convey meaning.
 - Check that every node and connection mentioned in the walkthrough appears in the diagram, and that the diagram's labels are understandable to a beginner.
 
-## Example pattern
+## Flowchart shapes for data & cloud
 
-For a process, a compact map can show the sequence and one decision:
+Use meaningful shapes instead of plain boxes so readers can spot roles at a glance:
+
+- `(["Trigger / User"])` — pill shape for start/end triggers or users
+- `[("Database / Delta")]` — cylinder for SQL, ADLS, OneLake, or vector stores
+- `[/"CSV / API Payload"/]` — parallelogram for files, inputs, or outputs
+- `[["ADF / Spark Job"]]` — double-bordered box for pipelines or reusable sub-jobs
+- `{{"Transform / Gate"}}` — hexagon for preparation, validation, or approval gates
+- `{"Condition?"}` — diamond for yes/no branches
+
+## Example patterns
+
+For a data pipeline, mix shapes to show triggers, files, jobs, and storage clearly:
 
 ```mermaid
-flowchart TD
-    A["Start with a goal"] --> B["Choose a small task"]
-    B --> C["Try the task"]
-    C --> D{"Did it work?"}
-    D -->|"Yes"| E["Notice what you learned"]
-    D -->|"Not yet"| F["Change one thing"]
-    F --> C
+flowchart LR
+    T(["Push / Trigger"]) --> F[/"customers.csv"/]
+    F --> P[["Copy Pipeline"]]
+    P --> G{"Valid rows?"}
+    G -->|"Yes"| DB[("Azure SQL")]
+    G -->|"No"| DLQ[("Quarantine")]
 ```
 
 Walk the learner through the loop, define any new terms, then use a specific example relevant to their subject. Replace this generic pattern with a diagram grounded in the actual topic; do not reuse it when a different visual structure would teach better.
