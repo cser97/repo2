@@ -6,7 +6,7 @@ trigger:
       - main
   paths:
     include:
-      - devops/adf-devops-cicd/**
+      - devops/example1/adf-devops-cicd/**
 
 pool:
   vmImage: ubuntu-latest
@@ -28,23 +28,23 @@ steps:
     displayName: Install ADF utilities
     inputs:
       command: install
-      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
+      workingDir: $(Build.SourcesDirectory)/devops/example1/adf-devops-cicd
 
   # Fail the build early if an ADF resource or reference is invalid.
   - task: Npm@1
     displayName: Validate ADF resources
     inputs:
       command: custom
-      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
-      customCommand: 'run build validate "$(Build.SourcesDirectory)/devops/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)"'
+      workingDir: $(Build.SourcesDirectory)/devops/example1/adf-devops-cicd
+      customCommand: 'run build validate "$(Build.SourcesDirectory)/devops/example1/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)"'
 
   # Export ARM templates once. The CD pipeline promotes this same artifact to dev and prod.
   - task: Npm@1
     displayName: Export ARM templates
     inputs:
       command: custom
-      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
-      customCommand: 'run build export "$(Build.SourcesDirectory)/devops/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)" "$(Build.ArtifactStagingDirectory)/ArmTemplate"'
+      workingDir: $(Build.SourcesDirectory)/devops/example1/adf-devops-cicd
+      customCommand: 'run build export "$(Build.SourcesDirectory)/devops/example1/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)" "$(Build.ArtifactStagingDirectory)/ArmTemplate"'
 
   # The artifact name and folder are consumed by deploy/adf-cd.yml.
   - task: PublishBuildArtifacts@1

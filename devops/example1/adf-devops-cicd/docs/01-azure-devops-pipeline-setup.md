@@ -18,8 +18,8 @@ shows the build artifact, dev and prod deployments, approval, and data access.
 
 ## Before creating the pipelines
 
-1. Push this repository, including `devops/adf-devops-cicd/`, to Azure Repos
-   or GitHub.
+1. Push this repository, including `devops/example1/adf-devops-cicd/`, to
+   Azure Repos or GitHub.
 2. Replace the `<...>` placeholders in `build/adf-ci.yml`, including
    `ADF_FACTORY_ID`. The factory ID format is:
 
@@ -37,7 +37,7 @@ shows the build artifact, dev and prod deployments, approval, and data access.
 2. Select the repository provider and repository.
 3. Choose **Existing Azure Pipelines YAML file**.
 4. Select branch `main` and YAML path
-   `/devops/adf-devops-cicd/build/adf-ci.yml`.
+   `/devops/example1/adf-devops-cicd/build/adf-ci.yml`.
 5. Choose **Run** once to save and run it. The pipeline definition must be
    named `ADF-CI`; if Azure DevOps assigned another name, use the pipeline
    menu (**… > Rename**) to change it.
@@ -52,7 +52,7 @@ validation rather than the YAML `pr:` trigger.
 1. Choose **Pipelines > New pipeline** again and select the same repository.
 2. Choose **Existing Azure Pipelines YAML file**.
 3. Select branch `main` and YAML path
-   `/devops/adf-devops-cicd/deploy/adf-cd.yml`.
+   `/devops/example1/adf-devops-cicd/deploy/adf-cd.yml`.
 4. Save the pipeline with the exact name `ADF-CD`.
 5. When prompted, authorize it to use the `adf-dev-deploy` and
    `adf-prod-deploy` variable groups and the Azure service connections.

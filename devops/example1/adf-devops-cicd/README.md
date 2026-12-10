@@ -7,7 +7,7 @@ separate identities and separate Azure DevOps deployment permissions.
 ## Project layout
 
 ```text
-devops/adf-devops-cicd/
+devops/example1/adf-devops-cicd/
 ├── adf/                          # ADF source files committed to Git
 ├── build/adf-ci.yml              # Validate source and publish ARM artifact
 ├── deploy/adf-cd.yml             # Deploy the artifact to dev, then prod
