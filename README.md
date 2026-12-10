@@ -132,12 +132,12 @@ repo2/
 │
 ├── devops/
 │   ├── azure-devops-intro.md                      # Azure DevOps learning index
-│   ├── 01-azure-devops-basics.md                  # Git, branches, PRs & automation
-│   ├── 02-azure-devops-services.md                # Repos, Pipelines, Boards & more
-│   ├── 03-azure-devops-learning-path.md           # Beginner pipeline learning sequence
-│   ├── 04-devops-for-data-engineering.md          # Applying DevOps to data assets
-│   ├── 05-adf-cicd-example.md                     # ADF CI/CD example guide
-│   ├── 06-azure-devops-glossary.md                # Beginner terms
+│   ├── 01_git_branching_prs_and_branch_policies.md # 🔀 Git branching, PRs, policies & merge types
+│   ├── 02_azure_devops_services_and_project_anatomy.md # 🏗️ 5 services, OIDC, Variable Groups & Agents
+│   ├── 03_yaml_pipelines_triggers_stages_and_artifacts.md # ⚙️ YAML hierarchy, triggers, artifacts & deployment jobs
+│   ├── 04_environments_approvals_secrets_and_variables.md # 🔐 Approvals, ${{ }} vs $( ), Key Vault & branch guards
+│   ├── 05_data_engineering_cicd_adf_sql_and_databricks.md # 🚀 ADF ARM, SQL .dacpac, Databricks DABs & Managed Identity
+│   ├── 06_pipeline_troubleshooting_and_cheatsheet.md # 🛠️ Failure triage, common traps, YAML templates & checklist
 │   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter
 │
 ├── .agents/
