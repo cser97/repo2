@@ -1,16 +1,18 @@
-# Introduction to Azure DevOps
+# Azure DevOps Learning Index for Data Engineers
 
-Azure DevOps is a set of cloud services for planning, building, testing, and
-delivering software. Teams can use it to manage work, store code, automate
-builds and deployments, and share packages.
+This guide is a starting point for data engineers who are new to DevOps. Follow
+the parts in order: first learn how teams manage code, then how pipelines
+validate and deploy data-platform changes.
 
-Its main services include:
+## Learning path
 
-- **Azure Boards** for tracking work with tasks, bugs, and backlogs.
-- **Azure Repos** for hosting Git repositories and reviewing code changes.
-- **Azure Pipelines** for automating builds, tests, and deployments.
-- **Azure Test Plans** for organizing and running tests.
-- **Azure Artifacts** for hosting and sharing packages.
+1. [Basic ideas](01-azure-devops-basics.md)
+2. [Azure DevOps services](02-azure-devops-services.md)
+3. [Practical learning path](03-azure-devops-learning-path.md)
+4. [DevOps for data engineering](04-devops-for-data-engineering.md)
+5. [ADF CI/CD project example](05-adf-cicd-example.md)
+6. [Beginner glossary](06-azure-devops-glossary.md)
 
-Together, these services help teams collaborate and deliver software changes
-reliably through a repeatable workflow.
+You do not need to know everything at once. Focus on Repos and Pipelines for
+your first hands-on example, then use Boards, Test Plans, or Artifacts only
+when they are relevant to your team.

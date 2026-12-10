@@ -131,13 +131,14 @@ repo2/
 │   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
 │
 ├── devops/
-│   └── adf-devops-cicd/                           # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter
-│       ├── adf/                                   # Factory, linked services, datasets & copy pipeline
-│       ├── sql/                                   # Destination table setup
-│       ├── build/adf-ci.yml                        # Validate/export ADF ARM artifact
-│       ├── deploy/adf-cd.yml                       # Deploy the artifact to dev/prod factories
-│       ├── docs/                                  # Step-by-step Azure DevOps setup
-│       └── README.md                              # Project overview and run instructions
+│   ├── azure-devops-intro.md                      # Azure DevOps learning index
+│   ├── 01-azure-devops-basics.md                  # Git, branches, PRs & automation
+│   ├── 02-azure-devops-services.md                # Repos, Pipelines, Boards & more
+│   ├── 03-azure-devops-learning-path.md           # Beginner pipeline learning sequence
+│   ├── 04-devops-for-data-engineering.md          # Applying DevOps to data assets
+│   ├── 05-adf-cicd-example.md                     # ADF CI/CD example guide
+│   ├── 06-azure-devops-glossary.md                # Beginner terms
+│   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter
 │
 ├── .agents/
 │   └── skills/
