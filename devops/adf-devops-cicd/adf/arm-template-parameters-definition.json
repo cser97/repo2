@@ -1,0 +1,13 @@
+{
+  "Microsoft.DataFactory/factories/linkedServices": {
+    "*": {
+      "properties": {
+        "typeProperties": {
+          "url": "=adlsUrl:string",
+          "server": "=sqlServer:string",
+          "database": "=sqlDatabase:string"
+        }
+      }
+    }
+  }
+}

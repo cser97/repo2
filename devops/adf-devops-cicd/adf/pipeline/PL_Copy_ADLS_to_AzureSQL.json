@@ -1,0 +1,103 @@
+{
+  "name": "PL_Copy_ADLS_to_AzureSQL",
+  "properties": {
+    "activities": [
+      {
+        "name": "CopyCustomersFromADLS",
+        "type": "Copy",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource",
+            "storeSettings": {
+              "type": "AzureBlobFSReadSettings",
+              "recursive": false,
+              "enablePartitionDiscovery": false
+            },
+            "formatSettings": {
+              "type": "DelimitedTextReadSettings"
+            }
+          },
+          "sink": {
+            "type": "AzureSqlSink",
+            "writeBehavior": "insert",
+            "sqlWriterUseTableLock": false
+          },
+          "enableStaging": false,
+          "translator": {
+            "type": "TabularTranslator",
+            "mappings": [
+              {
+                "source": {
+                  "name": "customer_id",
+                  "type": "Int32"
+                },
+                "sink": {
+                  "name": "customer_id",
+                  "type": "Int32"
+                }
+              },
+              {
+                "source": {
+                  "name": "first_name",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "first_name",
+                  "type": "String"
+                }
+              },
+              {
+                "source": {
+                  "name": "last_name",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "last_name",
+                  "type": "String"
+                }
+              },
+              {
+                "source": {
+                  "name": "email",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "email",
+                  "type": "String"
+                }
+              }
+            ],
+            "typeConversion": true,
+            "typeConversionSettings": {
+              "allowDataTruncation": false,
+              "treatBooleanAsNumber": false
+            }
+          }
+        },
+        "inputs": [
+          {
+            "referenceName": "DS_ADLS_Customers_CSV",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "DS_AzureSQL_Customers",
+            "type": "DatasetReference"
+          }
+        ]
+      }
+    ],
+    "parameters": {},
+    "annotations": []
+  }
+}

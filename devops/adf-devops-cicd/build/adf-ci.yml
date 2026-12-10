@@ -1,0 +1,55 @@
+# CI: validate the ADF source files and publish one ARM artifact.
+# Create this Azure Pipeline with the name "ADF-CI"; the CD pipeline listens for it.
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - devops/adf-devops-cicd/**
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # Resource ID of the development factory used to validate/export the ADF project.
+  # Replace every angle-bracket placeholder before running this pipeline.
+  ADF_FACTORY_ID: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DataFactory/factories/<factory-name>
+
+steps:
+  # ADF Utilities requires Node.js 20.x.
+  - task: UseNode@1
+    displayName: Install Node.js
+    inputs:
+      version: 20.x
+
+  # Install the package declared in this project's package.json.
+  - task: Npm@1
+    displayName: Install ADF utilities
+    inputs:
+      command: install
+      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
+
+  # Fail the build early if an ADF resource or reference is invalid.
+  - task: Npm@1
+    displayName: Validate ADF resources
+    inputs:
+      command: custom
+      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
+      customCommand: 'run build validate "$(Build.SourcesDirectory)/devops/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)"'
+
+  # Export ARM templates once. The CD pipeline promotes this same artifact to dev and prod.
+  - task: Npm@1
+    displayName: Export ARM templates
+    inputs:
+      command: custom
+      workingDir: $(Build.SourcesDirectory)/devops/adf-devops-cicd
+      customCommand: 'run build export "$(Build.SourcesDirectory)/devops/adf-devops-cicd/adf" "$(ADF_FACTORY_ID)" "$(Build.ArtifactStagingDirectory)/ArmTemplate"'
+
+  # The artifact name and folder are consumed by deploy/adf-cd.yml.
+  - task: PublishBuildArtifacts@1
+    displayName: Publish ADF deployment artifact
+    inputs:
+      PathtoPublish: $(Build.ArtifactStagingDirectory)/ArmTemplate
+      ArtifactName: adf-arm
+      publishLocation: Container

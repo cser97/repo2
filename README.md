@@ -130,6 +130,15 @@ repo2/
 │   ├── 02-security-performance.md                 # ☁️ Guide 2: RLS/DDM, Parameter Sniffing, Columnstore
 │   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
 │
+├── devops/
+│   └── adf-devops-cicd/                           # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter
+│       ├── adf/                                   # Factory, linked services, datasets & copy pipeline
+│       ├── sql/                                   # Destination table setup
+│       ├── build/adf-ci.yml                        # Validate/export ADF ARM artifact
+│       ├── deploy/adf-cd.yml                       # Deploy the artifact to dev/prod factories
+│       ├── docs/                                  # Step-by-step Azure DevOps setup
+│       └── README.md                              # Project overview and run instructions
+│
 ├── .agents/
 │   └── skills/
 │       └── shivam-svg-graphics/

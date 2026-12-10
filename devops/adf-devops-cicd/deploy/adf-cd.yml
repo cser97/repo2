@@ -1,0 +1,87 @@
+# CD: automatically deploy the successful ADF-CI artifact to dev, then prod.
+# Configure an approval check on the Azure DevOps environment named "adf-prod".
+trigger: none
+
+resources:
+  pipelines:
+    - pipeline: adfBuild
+      source: ADF-CI # Must match the Azure Pipeline name created for build/adf-ci.yml.
+      trigger:
+        branches:
+          include:
+            - main
+
+stages:
+  - stage: Deploy_Dev
+    displayName: Deploy to development
+    jobs:
+      - deployment: DeployDev
+        displayName: Deploy ADF to dev
+        environment: adf-dev # Create this Environment in Azure DevOps.
+        variables:
+          # This group supplies the dev subscription, factory, SQL and service connection values.
+          - group: adf-dev-deploy
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # Download the exact artifact produced by the triggering ADF-CI run.
+                - download: adfBuild
+                  artifact: adf-arm
+
+                - task: AzureResourceManagerTemplateDeployment@3
+                  displayName: Deploy ARM template to dev
+                  inputs:
+                    deploymentScope: Resource Group
+                    azureResourceManagerConnection: $(azureServiceConnection)
+                    subscriptionId: $(subscriptionId)
+                    action: Create Or Update Resource Group
+                    resourceGroupName: $(resourceGroupName)
+                    location: $(location)
+                    templateLocation: Linked artifact
+                    csmFile: $(Pipeline.Workspace)/adfBuild/adf-arm/ARMTemplateForFactory.json
+                    csmParametersFile: $(Pipeline.Workspace)/adfBuild/adf-arm/ARMTemplateParametersForFactory.json
+                    # These parameter names come from adf/arm-template-parameters-definition.json.
+                    overrideParameters: >-
+                      -factoryName "$(factoryName)"
+                      -adlsUrl "$(adlsUrl)"
+                      -sqlServer "$(sqlServer)"
+                      -sqlDatabase "$(sqlDatabase)"
+                    deploymentMode: Incremental
+
+  - stage: Deploy_Prod
+    displayName: Deploy to production
+    dependsOn: Deploy_Dev
+    condition: succeeded()
+    jobs:
+      - deployment: DeployProd
+        displayName: Deploy ADF to prod
+        environment: adf-prod # Add the production approval/check to this Environment.
+        variables:
+          # This group supplies prod values; it must reference the prod service connection.
+          - group: adf-prod-deploy
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: adfBuild
+                  artifact: adf-arm
+
+                - task: AzureResourceManagerTemplateDeployment@3
+                  displayName: Deploy ARM template to prod
+                  inputs:
+                    deploymentScope: Resource Group
+                    azureResourceManagerConnection: $(azureServiceConnection)
+                    subscriptionId: $(subscriptionId)
+                    action: Create Or Update Resource Group
+                    resourceGroupName: $(resourceGroupName)
+                    location: $(location)
+                    templateLocation: Linked artifact
+                    csmFile: $(Pipeline.Workspace)/adfBuild/adf-arm/ARMTemplateForFactory.json
+                    csmParametersFile: $(Pipeline.Workspace)/adfBuild/adf-arm/ARMTemplateParametersForFactory.json
+                    overrideParameters: >-
+                      -factoryName "$(factoryName)"
+                      -adlsUrl "$(adlsUrl)"
+                      -sqlServer "$(sqlServer)"
+                      -sqlDatabase "$(sqlDatabase)"
+                    deploymentMode: Incremental
