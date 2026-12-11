@@ -262,21 +262,29 @@ WHERE OrderID = 101;
 
 ### C. Indexing & Querying JSON (`CREATE JSON INDEX`, `JSON_PATH_EXISTS`, `JSON_CONTAINS`)
 ```sql
--- Strategy A: Computed Column + Standard Index (Great for targeted equality searches)
+-- WHY INDEX? Searching raw JSON across 10M rows forces SQL to parse every row (slow Table Scan).
+-- Indexing pre-extracts or maps JSON paths so SQL jumps straight to matching rows (fast Index Seek).
+
+-- Strategy A: Computed Column + Standard Index (Extracts '$.channel' into a real indexable column)
+-- Input row : OrderID = 101 | OrderJson = '{"customer":"Alice","channel":"web"}'
 ALTER TABLE dbo.Orders
 ADD SalesChannel AS CAST(JSON_VALUE(OrderJson, '$.channel') AS NVARCHAR(20));
 
 CREATE INDEX IX_Orders_SalesChannel ON dbo.Orders(SalesChannel);
+-- Result: Orders now has an indexed column SalesChannel = 'web' for instant WHERE SalesChannel = 'web' lookups
 
--- Strategy B: Native JSON Index (Requires a Clustered Primary Key on the table)
+-- Strategy B: Native JSON Index (Indexes all JSON paths directly; requires a Clustered Primary Key)
 CREATE JSON INDEX IX_Orders_OrderJson ON dbo.Orders(OrderJson);
 
 -- Querying using JSON_PATH_EXISTS and JSON_CONTAINS
--- Input row: OrderID = 101, OrderJson = '{"customer":"Alice","channel":"web"}'
+-- Sample Input rows:
+--   OrderID = 101 | OrderJson = '{"customer":"Alice","channel":"web"}'
+--   OrderID = 102 | OrderJson = '{"customer":"Bob","channel":"mobile"}'
+--   OrderID = 103 | OrderJson = '{"customer":"Cara"}'
 SELECT OrderID
 FROM dbo.Orders
-WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- 1 if 'channel' key exists (any value)
-  AND JSON_CONTAINS(OrderJson, 'web', '$.channel') = 1;  -- 1 only if 'channel' == 'web'
+WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- Matches 101 & 102 (key exists); skips 103
+  AND JSON_CONTAINS(OrderJson, 'web', '$.channel') = 1;  -- Matches ONLY 101 ('channel' == 'web')
 -- Output: OrderID = 101
 ```
 
