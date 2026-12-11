@@ -131,14 +131,7 @@ repo2/
 │   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
 │
 ├── devops/
-│   ├── azure-devops-intro.md                      # Azure DevOps learning index
-│   ├── 01_git_branching_prs_and_branch_policies.md # 🔀 Git branching, PRs, policies & merge types
-│   ├── 02_azure_devops_services_and_project_anatomy.md # 🏗️ 5 services, OIDC, Variable Groups & Agents
-│   ├── 03_yaml_pipelines_triggers_stages_and_artifacts.md # ⚙️ YAML hierarchy, triggers, artifacts & deployment jobs
-│   ├── 04_environments_approvals_secrets_and_variables.md # 🔐 Approvals, ${{ }} vs $( ), Key Vault & branch guards
-│   ├── 05_data_engineering_cicd_adf_sql_and_databricks.md # 🚀 ADF ARM, SQL .dacpac, Databricks DABs & Managed Identity
-│   ├── 06_pipeline_troubleshooting_and_cheatsheet.md # 🛠️ Failure triage, common traps, YAML templates & checklist
-│   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter
+│   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
 │
 ├── .agents/
 │   └── skills/
