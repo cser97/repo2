@@ -203,24 +203,34 @@ WHERE EXISTS (
 
 ### A. Reading & Shredding JSON (`JSON_VALUE`, `JSON_QUERY`, `OPENJSON`)
 ```sql
+-- Sample Input row in dbo.Orders:
+-- OrderID = 101
+-- OrderJson = '{"customer": "Alice", "channel": "web", "items": [{"sku": "A1", "qty": 2}, {"sku": "B2", "qty": 1}]}'
+
 SELECT
     o.OrderID,
-    JSON_VALUE(o.OrderJson, '$.customer') AS CustomerName, -- Extracts single string: 'Alice'
-    JSON_QUERY(o.OrderJson, '$.items') AS RawItemsArray,   -- Extracts JSON array: '[{"sku":...}]'
+    JSON_VALUE(o.OrderJson, '$.customer') AS CustomerName, -- Extracts single scalar: 'Alice'
+    JSON_QUERY(o.OrderJson, '$.items') AS RawItemsArray,   -- Extracts JSON array: '[{"sku":"A1",...}]'
     item.SKU,
     item.Quantity
 FROM dbo.Orders AS o
-CROSS APPLY OPENJSON(o.OrderJson, '$.items')               -- Shreds the 'items' array into rows
+CROSS APPLY OPENJSON(o.OrderJson, '$.items')               -- Shreds 2-item array into 2 SQL rows
 WITH (
     SKU NVARCHAR(20) '$.sku',
     Quantity INT '$.qty'
 ) AS item
 WHERE ISJSON(CAST(o.OrderJson AS NVARCHAR(MAX))) = 1;
+
+-- Sample Output (1 order row expands into 2 rows):
+-- OrderID | CustomerName | RawItemsArray                               | SKU | Quantity
+-- 101     | Alice        | [{"sku": "A1", "qty": 2}, {"sku": "B2"...}] | A1  | 2
+-- 101     | Alice        | [{"sku": "A1", "qty": 2}, {"sku": "B2"...}] | B2  | 1
 ```
 
 ### B. Building & Modifying JSON (`JSON_OBJECT`, `FOR JSON PATH`, `JSON_MODIFY`)
 ```sql
 -- 1. Build a JSON object per customer containing an array of their Order IDs
+-- Sample Input: Alice (CustomerID = 1) has Orders 101 and 105
 SELECT
     c.CustomerID,
     JSON_OBJECT(
@@ -230,8 +240,10 @@ SELECT
 FROM dbo.Customers AS c
 JOIN dbo.Orders AS o ON c.CustomerID = o.CustomerID
 GROUP BY c.CustomerID, c.FullName;
+-- Output: CustomerID = 1 | CustomerPayload = '{"customer":"Alice","orderIds":[101,105]}'
 
 -- 2. Shape a query into nested JSON without outer array brackets
+-- Sample Input: OrderID = 101, TotalAmount = 49.99
 SELECT
     OrderID AS 'order.id',
     TotalAmount AS 'order.total'
@@ -241,9 +253,11 @@ FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;
 -- Output: {"order":{"id":101,"total":49.99}}
 
 -- 3. Update a value inside an existing JSON column
+-- Sample Input : '{"customer":"Alice","channel":"web"}'
 UPDATE dbo.Orders
 SET OrderJson = JSON_MODIFY(OrderJson, '$.channel', 'mobile')
 WHERE OrderID = 101;
+-- Sample Output: '{"customer":"Alice","channel":"mobile"}'
 ```
 
 ### C. Indexing & Querying JSON (`CREATE JSON INDEX`, `JSON_PATH_EXISTS`, `JSON_CONTAINS`)
@@ -258,10 +272,12 @@ CREATE INDEX IX_Orders_SalesChannel ON dbo.Orders(SalesChannel);
 CREATE JSON INDEX IX_Orders_OrderJson ON dbo.Orders(OrderJson);
 
 -- Querying using JSON_PATH_EXISTS and JSON_CONTAINS
+-- Input row: OrderID = 101, OrderJson = '{"customer":"Alice","channel":"web"}'
 SELECT OrderID
 FROM dbo.Orders
-WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- Checks if 'channel' key exists
-  AND JSON_CONTAINS(OrderJson, 'web', '$.channel') = 1;  -- Checks if value equals 'web'
+WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- 1 if 'channel' key exists (any value)
+  AND JSON_CONTAINS(OrderJson, 'web', '$.channel') = 1;  -- 1 only if 'channel' == 'web'
+-- Output: OrderID = 101
 ```
 
 ---
