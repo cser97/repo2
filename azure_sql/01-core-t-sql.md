@@ -88,7 +88,7 @@ INSERT INTO InStoreOrders (Amount) VALUES (19.99);
 ```sql
 -- 1. View with SCHEMABINDING (prevents breaking changes to Customers table)
 CREATE VIEW dbo.vw_ActiveCustomers
-WITH SCHEMABINDING
+WITH SCHEMABINDING #explain
 AS
     SELECT CustomerID, FullName, Email
     FROM dbo.Customers
