@@ -11,7 +11,7 @@ rollbacks, Direct Lake V-Order compaction, Vacuuming, Dynamic Data Masking (DDM)
 ## 1. Execution Plans & Metadata Inspection
 
 ### 1.1 Inspect PySpark Query Execution Plan (DAG)
-Validates predicate pushdown, broadcast hash joins, and partition pruning.
+Use `.explain(True)` before deploying heavy queries to verify Spark is filtering early, pruning partitions, and choosing smart join strategies. It prints the Parsed, Analyzed, Optimized, and Physical plans without triggering data execution or spending cluster time reading all rows. Look specifically for `PushedFilters`, `PartitionFilters`, and unexpected `SortMergeJoin` or `Exchange` steps that signal shuffles.
 
 ```python
 def inspect_execution_plan(spark, table_name):
@@ -25,6 +25,7 @@ print("PySpark explain plan inspection utility defined.")
 ---
 
 ### 1.2 Table Metadata Inspection Commands
+Use these metadata commands to quickly debug schema mismatches, verify Delta table properties, or check file fragmentation before tuning performance. `DESCRIBE TABLE` and `SHOW COLUMNS` inspect column definitions, `DESCRIBE EXTENDED` reveals storage location and properties, and `DESCRIBE DETAIL` returns a single-row health summary including file count and `sizeInBytes`. Run `DESCRIBE DETAIL` first when a table feels slow — thousands of tiny files usually explain the latency.
 
 ```sql
 # %sql
@@ -44,7 +45,7 @@ print("Metadata inspection commands ready.")
 ## 2. Time Travel, Versioning & Table Disaster Recovery
 
 ### 2.1 Audit Commit History
-Inspect transaction timestamps, user identities, engine versions, and operational metrics (`numOutputRows`).
+Use `DESCRIBE HISTORY` to see every write committed to a Delta table, who ran it, and which version number corresponds to a good or bad load. It reads directly from `_delta_log` and returns operational metrics such as `numOutputRows` and `operation` (e.g., `WRITE`, `MERGE`, `OPTIMIZE`). This is your first stop for incident audits and for finding the exact version number needed for Time Travel or `RESTORE`.
 
 ```sql
 # %sql
@@ -57,7 +58,7 @@ print("Delta table history inspection command ready.")
 ---
 
 ### 2.2 Time Travel Queries
-Query historical table states by version number or ISO timestamp.
+Use Time Travel to query a table as it looked before a bad pipeline run, compare before/after changes, or reproduce an older report or ML dataset without keeping manual table copies. `VERSION AS OF` targets an exact commit number and `TIMESTAMP AS OF` resolves the latest commit at or before that timestamp. Queries only succeed while the historical Parquet files remain unpurged by `VACUUM` (default retention is 7 days).
 
 ```sql
 # %sql
@@ -74,7 +75,7 @@ print("Time travel query syntax ready.")
 ---
 
 ### 2.3 Instant Table Rollback (Disaster Recovery)
-Atomically restore a table to a prior commit state without restoring from tape or cloud backups.
+Use `RESTORE TABLE` to recover immediately from an accidental delete, bad `MERGE`, or corrupted overwrite without restoring backups from storage. It creates a new Delta commit that points the table back to the chosen historical snapshot's file list, so rollback finishes in seconds as a metadata operation. Rollback fails if `VACUUM` has already deleted the Parquet files required by that older version.
 
 ```sql
 # %sql
@@ -90,8 +91,7 @@ print("RESTORE TABLE disaster recovery syntax ready.")
 ## 3. Table Maintenance, Compaction & Vacuuming
 
 ### 3.1 Direct Lake Power BI V-Order Optimization
-Microsoft Fabric's proprietary V-Order algorithm applies dictionary encoding, bit-packing, and in-memory
-sorting to Parquet files, allowing Power BI Direct Lake models to query data at memory speed.
+Use V-Order and `OPTIMIZE` together to keep Fabric Delta tables fast for Power BI Direct Lake queries and BI scans. V-Order reorganizes Parquet files with optimal sorting, dictionary encoding, and bit-packing so Direct Lake can read columns straight into memory. Running `OPTIMIZE` compacts fragmented small files into optimal sizes and updates Liquid Clustering layout (use `ZORDER BY` only on legacy tables without Liquid Clustering).
 
 ```sql
 # %sql
@@ -111,7 +111,7 @@ print("V-Order optimization and OPTIMIZE command ready.")
 ---
 
 ### 3.2 Vacuum Storage Cleanup & Retention Overrides
-Purges unreferenced historical Parquet files outside the retention threshold.
+Use `VACUUM` regularly to delete obsolete Parquet files left behind after updates, deletes, and `OPTIMIZE`, keeping OneLake storage costs under control. The default `RETAIN 168 HOURS` (7 days) protects active readers and preserves a week of Time Travel history, while `parallelDelete` speeds up large cleanups. Avoid `RETAIN 0 HOURS` unless in an emergency with zero concurrent writers, because it permanently breaks Time Travel and can corrupt in-flight queries.
 
 ```sql
 # %sql
@@ -133,7 +133,7 @@ print("Delta Lake VACUUM cleanup syntax ready.")
 ## 4. Security: Dynamic Data Masking & Row-Level Security
 
 ### 4.1 Engine-Level Dynamic Data Masking (DDM) in SQL
-Masks sensitive customer identifiers (PII/PCI) dynamically at query execution time.
+Use Dynamic Data Masking to obfuscate sensitive PII/PCI columns (emails, SSNs, card numbers) for unauthorized SQL users without duplicating tables. Built-in masking functions (`email()`, `partial()`, `default()`) transform values on the fly at query execution time while leaving the underlying stored data untouched. Remember that DDM is a presentation-layer safeguard — users with `UNMASK` permission or direct OneLake file access can still read raw values.
 
 ```sql
 # %sql
@@ -155,7 +155,7 @@ print("Dynamic Data Masking (DDM) syntax ready.")
 ---
 
 ### 4.2 Synapse Warehouse Row-Level Security (RLS) via T-SQL
-Restricts row visibility based on the authenticated user's Azure Entra ID / email.
+Use Row-Level Security in Fabric Data Warehouse when multiple regions, teams, or tenants share one table and each user must only see their own rows. An inline table-valued predicate function checks `USER_NAME()` against `dbo.UserSecurity` with `SCHEMABINDING`, and `CREATE SECURITY POLICY` enforces that filter automatically on every query. Because enforcement lives inside the SQL engine, individual reports and ad-hoc queries cannot accidentally bypass the filter.
 
 ```python
 # T-SQL in Synapse Warehouse:

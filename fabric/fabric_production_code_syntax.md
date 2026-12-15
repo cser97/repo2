@@ -101,6 +101,8 @@ production-grade PySpark, Spark SQL, and T-SQL in Microsoft Fabric & Delta Lake.
 
 ### A. Create Delta Table with Liquid Clustering & Table Properties
 
+Use this DDL when creating a new Bronze/Silver/Gold Delta table that needs fast filtering without rigid folder partitioning or manual skew management. `CLUSTER BY` dynamically groups data on up to 4 columns as data arrives, while `TBLPROPERTIES` enables Change Data Feed (`CDF`) plus automatic write optimization and small-file compaction. The underscore-prefixed audit columns capture lineage and run context for debugging and backfills.
+
 ```sql
 CREATE TABLE IF NOT EXISTS dbo.sales_transactions (
     transaction_id STRING NOT NULL,
@@ -128,6 +130,8 @@ TBLPROPERTIES (
 
 ### B. Out-of-line Unenforced Primary Key metadata hint
 
+Use an unenforced primary key constraint when you want Power BI Direct Lake and the Polaris SQL optimizer to know a column is unique without slowing down Spark writes. Spark does not validate uniqueness on insert, so your ETL pipeline is still responsible for preventing duplicate keys. The payoff is faster aggregations and fewer redundant joins at query time.
+
 ```sql
 -- For Polaris/Power BI Query Optimizer
 ALTER TABLE dbo.sales_transactions 
@@ -137,6 +141,8 @@ ADD CONSTRAINT PK_SalesTransactions PRIMARY KEY (transaction_id) NOT ENFORCED;
 
 ### C. Out-of-line Unenforced Foreign Key metadata hint
 
+Use an unenforced foreign key constraint to declare star-schema relationships between fact and dimension tables for the query optimizer. Because it is `NOT ENFORCED`, Delta skips expensive write-time referential integrity checks and relies on your pipeline to keep keys valid. The optimizer uses this metadata to eliminate unnecessary joins and generate tighter execution plans for Direct Lake queries.
+
 ```sql
 ALTER TABLE dbo.sales_transactions 
 ADD CONSTRAINT FK_Sales_Customer FOREIGN KEY (customer_id) REFERENCES dbo.dim_customer(customer_id) NOT ENFORCED;
@@ -144,6 +150,8 @@ ADD CONSTRAINT FK_Sales_Customer FOREIGN KEY (customer_id) REFERENCES dbo.dim_cu
 
 
 ### D. Create Warehouse Table with IDENTITY Column and Primary Key
+
+Use this pattern in Fabric Data Warehouse when building dimension tables that need stable, engine-managed surrogate keys decoupled from source system IDs. `IDENTITY(1,1)` auto-generates sequential integers on insert, and the `NOT ENFORCED` primary key supplies optimizer metadata without enforcing uniqueness checks during bulk loads.
 
 ```sql
 CREATE TABLE dbo.dim_customer (
@@ -166,6 +174,8 @@ ADD CONSTRAINT PK_DimCustomer PRIMARY KEY (customer_sk) NOT ENFORCED;
 
 ### A. Idempotent Bulk File Ingestion (COPY INTO)
 
+Use `COPY INTO` for scheduled bulk loads from OneLake/ADLS where rerunning the job must not duplicate rows. Delta tracks previously loaded file paths inside `_delta_log`, so retries ingest only new files. Setting `mergeSchema` lets the table absorb new columns automatically, while `ignoreChanges` prevents failures if source files are overwritten or removed.
+
 ```sql
 COPY INTO dbo.sales_transactions
 FROM 'abfss://ws-contoso@onelake.dfs.fabric.microsoft.com/lakehouse.Lakehouse/Files/raw/sales/'
@@ -178,6 +188,8 @@ COPY_OPTIONS (
 
 
 ### B. Auto Loader Stream-Batch Ingestion (cloudFiles)
+
+Use Auto Loader when landing folders grow large and full directory listings become slow or expensive on scheduled runs. `cloudFiles` tracks discovered files and inferred schema inside `checkpointLocation` and `schemaLocation`, while capturing malformed fields in `_rescued_data` instead of crashing the batch. Using `trigger(availableNow=True)` drains all pending files incrementally and then shuts down like a batch job.
 
 ```python
 from pyspark.sql.functions import col, current_timestamp, input_file_name
@@ -207,6 +219,8 @@ query.awaitTermination()
 
 ### C. Malformed Parsing Reader Modes (PERMISSIVE with _corrupt_record)
 
+Use `PERMISSIVE` mode when ingesting messy CSV or JSON files so a single malformed row does not crash the entire pipeline. Spark routes any unparseable raw line into the `_corrupt_record` column while still loading valid rows normally. Inspect and quarantine non-null `_corrupt_record` rows before writing downstream, or that extra column will break strict target schemas.
+
 ```python
 df_legacy = (
     spark.read.format("csv")
@@ -220,6 +234,8 @@ df_legacy = (
 
 ### D. Unstructured Binary File Ingestion (PDFs / Images)
 
+Use the `binaryFile` reader when loading raw PDFs, images, or other unstructured assets into OneLake for downstream OCR, parsing, or RAG pipelines. `pathGlobFilter` restricts ingestion to `*.pdf` files while `recursiveFileLookup` traverses nested subdirectories automatically. Each row includes file metadata (`path`, `modificationTime`, `length`) plus the raw byte `content`, so filter or process large files in batches to avoid memory pressure.
+
 ```python
 df_binary = (
     spark.read.format("binaryFile")
@@ -231,6 +247,8 @@ df_binary = (
 
 
 ### E. Event Time Windowing & Watermarking (Structured Streaming)
+
+Use event-time watermarking when streaming sensor or app events arrive late or out of order due to network lag. `withWatermark("timestamp", "2 minutes")` keeps each 5-minute aggregation window open for 2 extra minutes past the latest seen event time before finalizing output. Events arriving later than the watermark are dropped, which keeps streaming state memory bounded.
 
 ```python
 # Handles network lag by delaying window closure by a 2-minute watermark
@@ -254,6 +272,8 @@ df_windowed = (
 
 ### A. Parallel Relational DB Ingestion via JDBC
 
+Use parallel JDBC reads when pulling large SQL tables so Spark does not funnel the entire extract through a single executor connection. `partitionColumn`, `lowerBound`, `upperBound`, and `numPartitions` split the numeric key range into 16 concurrent queries across workers. Pick a uniformly distributed, indexed integer column — skewed IDs leave one worker stuck with most of the data, and too many partitions can overload the source DB.
+
 ```python
 # SQL Server / Oracle / Postgres parallel ingestion
 db_password = mssparkutils.credentials.getSecret("MyVault", "DBPassword")
@@ -276,6 +296,8 @@ df_jdbc = (
 
 ### B. Real-Time Streaming Ingestion (Kafka / EventHubs)
 
+Use the Event Hubs streaming source when ingesting continuous low-latency telemetry or app events into Fabric instead of polling files. It fetches the connection string securely from Key Vault, encrypts it for the Spark JVM connector, and reads incoming events as a streaming DataFrame. Casting `body` from binary to `string` and stamping `_load_timestamp` prepares the raw payload for downstream JSON parsing and Bronze storage.
+
 ```python
 eh_connection_string = mssparkutils.credentials.getSecret("MyVault", "EventHubConnectionString")
 eh_config = {'eventhubs.connectionString': spark._jvm.org.apache.spark.eventhubs.EventHubsUtils.encrypt(eh_connection_string)}
@@ -293,6 +315,8 @@ df_stream = (
 
 ### A. Common Table Expression (CTE) Syntax
 
+Use a CTE to break multi-step aggregations and filters into readable, named building blocks instead of nested subqueries. Here, `MonthlyMetrics` rolls up revenue per store and month first, and the outer query filters for stores exceeding `100000`. CTEs are logical expressions optimized together by Spark, so they improve clarity without materializing an intermediate table.
+
 ```sql
 WITH MonthlyMetrics AS (
     SELECT 
@@ -308,6 +332,8 @@ SELECT * FROM MonthlyMetrics WHERE monthly_revenue > 100000;
 
 ### B. Windowed Deduplication (Selecting latest row per business key)
 
+Use windowed deduplication when ingestion retries, overlapping schedules, or CDC feeds leave duplicate rows for the same business key. `ROW_NUMBER()` partitions by `transaction_id` and orders by `_load_timestamp DESC` so the newest record gets `rn = 1`, which the outer query keeps. Add a deterministic secondary sort column if two rows can share the exact same timestamp.
+
 ```sql
 SELECT * FROM (
     SELECT *, ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY _load_timestamp DESC) AS rn
@@ -317,6 +343,8 @@ SELECT * FROM (
 
 
 ### C. Data Quality Dead-Letter Quarantining (Split Stream in Pure SQL)
+
+Use a dead-letter quarantine table to capture failing records for inspection without halting the pipeline. The `CASE` expression tags each invalid row with an explicit `_quarantine_reason` and timestamp while filtering only rows that fail quality rules (`NULL` keys or non-positive amounts). Pair this with a complementary clean-table filter so valid and invalid rows never mix.
 
 ```sql
 INSERT INTO quarantine.invalid_sales
@@ -338,6 +366,8 @@ WHERE transaction_id IS NULL OR amount <= 0;
 
 
 ### A. Atomic SCD Type 1 Upsert Syntax
+
+Use an SCD Type 1 `MERGE INTO` when you only care about the latest state of each record and do not need historical versions. Delta executes the match, update, and insert as a single ACID commit so readers never see a partially updated table. Deduplicate the source batch on `key1` first, or Delta will fail the `MERGE` when multiple source rows match one target row.
 
 ```sql
 MERGE INTO dbo.target_table AS target
@@ -440,6 +470,8 @@ WHERE NOT EXISTS (
 
 ### C. CDC Stream MERGE Reconciliation (Handling DELETE, UPDATE, INSERT)
 
+Use this pattern to replay database change logs (`insert`, `update_postimage`, `delete`) into a synchronized Delta replica. `WHEN MATCHED` deletes or updates existing rows based on `cdc_op`, while `WHEN NOT MATCHED` inserts new records and skips orphan deletes. Always deduplicate the batch to the latest event per key before merging so multiple changes for one key do not fail the job.
+
 ```sql
 MERGE INTO dbo.target_table AS target
 USING dbo.source_table AS source
@@ -456,6 +488,8 @@ WHEN NOT MATCHED AND source.cdc_op NOT IN ('delete', 'DELETE', 'd', '1') THEN
 
 ### D. Query Native Delta Change Data Feed (CDF)
 
+Use `table_changes()` when downstream jobs need only rows added, modified, or deleted since their last run instead of rescanning the whole table. Passing a starting commit version (`1`) returns changed rows with metadata columns such as `_change_type` (insert, delete, pre-image, post-image). CDF only records changes made after `'delta.enableChangeDataFeed' = 'true'` is enabled on the table.
+
 ```sql
 SELECT * FROM table_changes('dbo.target_table', 1);
 ```
@@ -467,6 +501,8 @@ SELECT * FROM table_changes('dbo.target_table', 1);
 
 ### A. Inspect PySpark Query Execution Plan (DAG)
 
+Use `.explain(True)` before deploying heavy queries to verify Spark is filtering early, pruning partitions, and choosing smart join strategies. It prints the Parsed, Analyzed, Optimized, and Physical plans without triggering execution or reading all rows. Look for `PushedFilters`, `PartitionFilters`, and unexpected `Exchange` shuffles or `SortMergeJoin` steps.
+
 ```python
 query_df = spark.sql("SELECT col1, SUM(col2) FROM dbo.source_table GROUP BY col1")
 
@@ -476,6 +512,8 @@ query_df.explain(True)
 
 
 ### B. SQL Query Execution Plan Syntax
+
+Use `EXPLAIN EXTENDED` directly in Spark SQL cells when tuning pure SQL transformations without wrapping them in PySpark. It outputs the parsed, analyzed, optimized, and physical execution plans so you can confirm date filters push down to Parquet and grouping runs efficiently. This is a fast sanity check before running expensive scans over large tables.
 
 ```sql
 EXPLAIN EXTENDED 
@@ -487,6 +525,8 @@ GROUP BY col1;
 
 
 ### C. Metadata Inspection Commands
+
+Use these commands to debug schema mismatches, verify Delta table properties, or check file fragmentation before tuning performance. `DESCRIBE TABLE` and `SHOW COLUMNS` inspect schema, `DESCRIBE EXTENDED` shows storage path and properties, and `DESCRIBE DETAIL` returns a single-row health summary including file count and `sizeInBytes`. Run `DESCRIBE DETAIL` first when a table feels slow — excessive small files usually explain the latency.
 
 ```sql
 DESCRIBE TABLE dbo.source_table;          -- Column names, data types, nullability
@@ -504,12 +544,16 @@ SHOW PARTITIONS dbo.table_partitioned;    -- Show existing partition keys
 
 ### A. Inspect Table History & Commit Versions
 
+Use `DESCRIBE HISTORY` to see every write committed to a Delta table, who ran it, and which version corresponds to a good or bad load. It reads `_delta_log` and returns timestamps, operation types, and metrics like `numOutputRows`. This is your first stop for incident audits and for finding the exact version number needed for Time Travel or `RESTORE`.
+
 ```sql
 DESCRIBE HISTORY dbo.sales_transactions;
 ```
 
 
 ### B. Query Historical Version (Time Travel by Version Number)
+
+Use `VERSION AS OF` when you need to inspect or compare a table at an exact Delta commit number (such as before a bad `MERGE` or overwrite). It reads older Parquet snapshots referenced by the transaction log without copying backup tables. Queries only work while those underlying files have not been removed by `VACUUM`.
 
 ```sql
 SELECT * FROM dbo.sales_transactions VERSION AS OF 3;
@@ -518,12 +562,16 @@ SELECT * FROM dbo.sales_transactions VERSION AS OF 3;
 
 ### C. Query Historical Version (Time Travel by Timestamp)
 
+Use `TIMESTAMP AS OF` when you know the approximate point in time before an issue happened (or when reproducing a report as of a billing cutoff) rather than the commit number. Delta resolves the latest commit at or before that timestamp and reads the corresponding snapshot. Like version-based Time Travel, it fails if `VACUUM` has already purged those historical files.
+
 ```sql
 SELECT * FROM dbo.sales_transactions TIMESTAMP AS OF '2026-08-18 00:00:00';
 ```
 
 
 ### D. Table Disaster Recovery (Instant Rollback to Previous Commit Version)
+
+Use `RESTORE TABLE` to recover immediately from an accidental delete, bad `MERGE`, or corrupted overwrite without restoring cloud backups. It writes a new Delta commit pointing back to the chosen snapshot's file list, so rollback finishes in seconds as a metadata-only operation. Rollback fails if `VACUUM` has already deleted the Parquet files referenced by that older version.
 
 ```sql
 RESTORE TABLE dbo.sales_transactions TO VERSION AS OF 2;
@@ -536,12 +584,16 @@ RESTORE TABLE dbo.sales_transactions TO VERSION AS OF 2;
 
 ### A. Direct Lake Power BI V-Order Activation
 
+Enable V-Order when writing Delta tables that feed Power BI Direct Lake models or heavy analytical reads. It reorganizes Parquet files with optimized sorting, dictionary encoding, and bit-packing so Direct Lake can page columns into memory faster. Turning it on for the session applies V-Order to subsequent writes and `OPTIMIZE` runs.
+
 ```sql
 SET spark.sql.parquet.vorder.enabled = true;
 ```
 
 
 ### B. File Compaction & Liquid Clustering Re-indexing
+
+Run `OPTIMIZE` periodically on tables receiving frequent small inserts, streaming appends, or merges to combat the small-file problem. It coalesces fragmented Parquet files into larger, read-friendly files and incrementally re-indexes Liquid Clustering keys. Pair it with V-Order enabled to maximize downstream Spark SQL and Power BI Direct Lake performance.
 
 ```sql
 OPTIMIZE dbo.sales_transactions;
@@ -550,12 +602,16 @@ OPTIMIZE dbo.sales_transactions;
 
 ### C. Legacy Z-Order Compaction Syntax
 
+Use `OPTIMIZE ... ZORDER BY` only on older Delta tables that do not use Liquid Clustering. It co-locates related values of the listed high-selectivity filter columns (`store_id`, `transaction_date`) inside the same Parquet files so Spark can skip irrelevant files during queries. For new tables, prefer `CLUSTER BY` (Liquid Clustering) because it avoids rewriting entire partitions on every re-index.
+
 ```sql
 OPTIMIZE dbo.sales_transactions ZORDER BY (store_id, transaction_date);
 ```
 
 
 ### D. Vacuum Storage Cleanup (Deleting unreferenced files older than 7 days)
+
+Use `VACUUM` regularly to delete obsolete Parquet files left behind after updates, deletes, and `OPTIMIZE`, keeping OneLake storage costs down. The default `RETAIN 168 HOURS` (7 days) protects active readers and preserves a week of Time Travel history. Enabling `parallelDelete` distributes file deletions across executors to speed up cleanup on large tables.
 
 ```sql
 SET spark.databricks.delta.vacuum.parallelDelete.enabled = true;
@@ -564,6 +620,8 @@ VACUUM dbo.sales_transactions RETAIN 168 HOURS;
 
 
 ### E. Emergency Zero-Retention Vacuum Override Syntax
+
+Use zero-retention `VACUUM` only in emergencies (such as mandatory PII purges or runaway temp storage) when you are certain no readers or writers are touching the table. Disabling `retentionDurationCheck` bypasses Delta's 7-day safety guard and immediately deletes every unreferenced Parquet file. This permanently breaks Time Travel and rollback for prior versions and can cause active queries to fail mid-read.
 
 ```sql
 SET spark.databricks.delta.retentionDurationCheck.enabled = false;
@@ -577,6 +635,8 @@ VACUUM dbo.sales_transactions RETAIN 0 HOURS;
 
 ### A. Environment & Workspace Metadata Retrieval
 
+Use `mssparkutils.metadata` to avoid hardcoding workspace or lakehouse GUIDs so the same notebook promotes cleanly across Dev, Test, and Prod. Calling `getWorkspaceId()` and `getLakehouseId()` returns the IDs of the currently attached Fabric context at runtime, which you can plug directly into dynamic `abfss://` paths.
+
 ```python
 from notebookutils import mssparkutils
 
@@ -587,12 +647,16 @@ LAKEHOUSE_ID = mssparkutils.metadata.getLakehouseId()
 
 ### B. Secret Retrieval from Azure Key Vault
 
+Use `mssparkutils.credentials.getSecret` to fetch database passwords, API keys, and tokens at runtime instead of hardcoding credentials in notebooks or Git repos. Fabric authenticates against Key Vault using the workspace or user identity and returns the secret directly in memory. Never print the returned value to notebook output, and keep only the vault URL and secret name in config.
+
 ```python
 db_secret = mssparkutils.credentials.getSecret("https://myvault.vault.azure.net/", "DBPassword")
 ```
 
 
 ### C. Programmatic Child Notebook Orchestration
+
+Use `mssparkutils.notebook.run` to split complex ETL workflows into reusable, modular child notebooks instead of one monolithic script. It invokes the target notebook with a timeout (`3600` seconds here) and injects a parameter dictionary into the child's parameter cell. When the child completes, the parent captures whatever string or JSON payload was passed to `mssparkutils.notebook.exit()`.
 
 ```python
 # Syntax: mssparkutils.notebook.run("Notebook_Name", timeout_seconds, {parameters_dict})
@@ -607,6 +671,8 @@ print(f"Child Notebook Returned Payload: {child_exit_result}")
 
 ### D. File System Operations
 
+Use `mssparkutils.fs.ls` to inspect landing folders before processing, and `mssparkutils.fs.fastcp` to archive or move large directories inside OneLake quickly. Unlike standard copies that stream bytes through the Spark driver, `fastcp` executes server-side via OneLake storage APIs for high throughput. This prevents driver bottlenecks and out-of-memory errors on multi-gigabyte raw drops.
+
 ```python
 files = mssparkutils.fs.ls("Files/raw/")
 mssparkutils.fs.fastcp("Files/raw/", "Files/archive/", recurse=True) # High-speed OneLake fast copy
@@ -614,6 +680,8 @@ mssparkutils.fs.fastcp("Files/raw/", "Files/archive/", recurse=True) # High-spee
 
 
 ### E. Session-Level Spark Hardware Sizing (%%configure magic)
+
+Use `%%configure` when a notebook needs custom driver/executor cores, memory, instance counts, or immutable JVM settings before work starts. It must be placed in the **very first cell** before the Spark session initializes, because Spark ignores or fails on hardware changes via `spark.conf.set()` mid-session. You can also bundle default table properties like V-Order right into the `conf` block.
 
 ```python
 # Must be declared in the first cell of a notebook before starting the session.
@@ -636,6 +704,8 @@ mssparkutils.fs.fastcp("Files/raw/", "Files/archive/", recurse=True) # High-spee
 
 ### F. Passing Workspace / Session Variables into Spark SQL Cells
 
+Use Spark session config variables (`vars.*`) when you want dynamic Python values like `BATCH_ID` or run dates injected into `%sql` cells without string-formatting whole queries. Set the variable in PySpark with `spark.conf.set()`, then reference it inside SQL using `${vars.my_batch_id}`. Remember that Spark SQL interpolates the value literally, so quote string literals inside the SQL query when needed.
+
 ```sql
 -- Set session variable in PySpark: spark.conf.set("vars.my_batch_id", BATCH_ID)
 -- Access variable dynamically in SQL cell:
@@ -648,6 +718,8 @@ SELECT * FROM dbo.sales_transactions WHERE _batch_id = ${vars.my_batch_id};
 
 
 ### A. Engine-Level Dynamic Data Masking (DDM) Syntax in SQL
+
+Use Dynamic Data Masking to hide sensitive PII/PCI columns (emails, SSNs, card numbers) from non-privileged SQL users without maintaining separate masked table copies. Built-in functions (`email()`, `partial()`, `default()`) obfuscate values at query time while leaving stored data intact. Remember that DDM is a display-layer safeguard — users with `UNMASK` permission or direct OneLake file access can still read raw values.
 
 ```sql
 -- Masks columns at query execution time
@@ -667,6 +739,8 @@ ALTER COLUMN email ADD MASKED WITH (FUNCTION = 'email()');
 
 ### B. PySpark User Defined Function (UDF) Transformation Syntax
 
+Use a Python `@udf` only when built-in Spark SQL functions cannot express the custom transformation logic you need (such as bespoke masking or parsing). It wraps a Python function so Spark can apply it row by row across a DataFrame column, returning `None` safely on missing inputs. Because standard Python UDFs serialize data row-by-row between the JVM and Python workers, prefer native Spark SQL expressions whenever possible for much better performance.
+
 ```python
 from pyspark.sql.functions import udf
 from pyspark.sql.types import StringType
@@ -682,6 +756,8 @@ df_masked = df.withColumn("masked_id", mask_customer_id(F.col("customer_id")))
 
 ### C. Dynamic Schema Alignment Across Evolving Source DataFrames
 
+Use `unionByName` when stacking DataFrames from different time periods or sources whose columns have drifted. Unlike positional `union()`, it matches columns by name and `allowMissingColumns=True` fills any absent columns with `NULL` instead of failing or swapping values silently. Inspect the resulting schema afterward to catch typos that create duplicate near-identical columns.
+
 ```python
 # Merges DataFrames with different columns, filling missing values with NULLs
 combined_df = df_jan.unionByName(df_feb, allowMissingColumns=True)
@@ -689,6 +765,8 @@ combined_df = df_jan.unionByName(df_feb, allowMissingColumns=True)
 
 
 ### D. SQL Endpoint / Synapse Warehouse Row-Level Security (RLS) (T-SQL)
+
+Use Row-Level Security when multiple regions, teams, or tenants share one warehouse table and each user must only see authorized rows. An inline table-valued predicate function checks `USER_NAME()` against `dbo.UserSecurity` with `SCHEMABINDING`, and `CREATE SECURITY POLICY` binds that filter transparently to `dbo.SalesData`. Because enforcement runs inside the SQL engine, reports and ad-hoc queries cannot accidentally bypass it.
 
 ```sql
 -- 1. Create a security lookup table in the warehouse
@@ -721,6 +799,8 @@ CREATE SECURITY POLICY Security.SalesFilterPolicy
 
 ### A. Parameter Extraction & Logger Setup
 
+Use this boilerplate at the top of production notebooks so every run logs consistently and accepts runtime parameters from pipelines or CLI triggers. `sys.argv` reads passed arguments with safe fallback defaults for interactive/manual runs, while `logging` emits timestamped structured messages instead of bare `print()` statements. Generating a default `BATCH_ID` from the current timestamp keeps manual test runs uniquely traceable.
+
 ```python
 import sys, json, logging
 from datetime import datetime
@@ -735,6 +815,8 @@ BATCH_ID = sys.argv[2] if len(sys.argv) > 2 else f"BATCH_{datetime.now().strftim
 
 ### B. Defensive Pre-Execution Guard
 
+Use a pre-execution guard to exit early when an upstream landing folder is empty instead of burning Spark compute or failing downstream writes. Checking `any(f.size > 0 for f in files)` catches both missing files and zero-byte placeholders. Calling `mssparkutils.notebook.exit()` with a JSON `SKIPPED` payload lets Fabric Pipelines or ADF branch gracefully without triggering failure alerts.
+
 ```python
 RAW_PATH = "Files/raw/sales/"
 files = mssparkutils.fs.ls(RAW_PATH)
@@ -744,6 +826,8 @@ if not any(f.size > 0 for f in files):
 
 
 ### C. Data Factory Exit Payload
+
+Use `mssparkutils.notebook.exit()` at the end of orchestrated notebooks to pass structured status metadata back to the calling Fabric Pipeline or Azure Data Factory activity. Wrapping `status`, `pipeline_run_id`, `batch_id`, and `completion_time` in JSON lets downstream activities parse the output directly for logging, notifications, or conditional execution. Keep the payload small and string-serialized, since `notebook.exit()` only accepts a string.
 
 ```python
 mssparkutils.notebook.exit(json.dumps({
@@ -765,6 +849,8 @@ namespace and will overwrite each other. Use the following thread-safe syntax pa
 
 ### A. Thread-Safe Dynamic Session View Names (Pattern A)
 
+Use Pattern A when intermediate data only needs to live in memory for the current notebook run inside a shared High Concurrency session. Appending an 8-character UUID suffix guarantees concurrent notebooks never overwrite each other's temporary view in the shared Spark JVM namespace.
+
 ```python
 import uuid
 
@@ -781,6 +867,8 @@ df_transformed = spark.sql(f"SELECT * FROM {temp_view_name} WHERE total_amount >
 
 
 ### B. Isolated Physical Staging Tables (Pattern B)
+
+Use Pattern B when concurrent High Concurrency runs need to materialize intermediate Delta tables to OneLake rather than keeping data in memory. Scoping the table name with the active notebook's name isolates writes across parallel jobs, though you should periodically clean up obsolete staging tables if notebook names change per run.
 
 ```python
 # 1. Programmatically capture your unique notebook run name

@@ -8,7 +8,7 @@ enum constraints, function calling tool definitions, and fine-tuning dataset pre
 
 ---
 ## 1. Client Setup
-Initialize the unified Gemini client.
+Structured output generation, entity extraction, and custom tool calling all run through the unified `genai.Client`. Pull `GEMINI_API_KEY` from the environment rather than hardcoding secrets, and import `types` to access `GenerateContentConfig`.
 
 ```python
 import os
@@ -23,8 +23,7 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", "your-api-key"))
 ---
 ## 2. Pydantic Model Structured Outputs
 
-Enforce guaranteed JSON outputs conforming to a typed Pydantic schema using `response_schema`
-and `response_mime_type="application/json"`.
+Asking an LLM to "reply in JSON" with prompt text alone still risks markdown fences (` ```json `), missing keys, or invalid enum values that crash downstream parsers. Passing a Pydantic `BaseModel` as `response_schema` with `response_mime_type="application/json"` uses constrained decoding so every token matches your exact fields, types, and `Enum` values. Use `Field(description=...)` to guide what belongs in each field, and parse `response.text` with `SQLOptimizationPlan.model_validate_json()` in production.
 
 ```python
 from enum import Enum
@@ -77,7 +76,7 @@ print(response.text)
 ---
 ## 3. Entity Extraction from Unstructured Text
 
-Extract relational records from dirty, unstructured application error logs into a typed list of objects.
+Regex parsers break whenever log formats shift, services change wording, or new error types appear. Defining a wrapper Pydantic model (`IncidentReport`) holding a `List[LogIncident]` lets Gemini parse heterogeneous multi-line logs into a clean, typed array of incident records in one call. Setting `temperature=0.0` maximizes extraction accuracy and consistency across repeated batch runs.
 
 ```python
 class LogIncident(BaseModel):
@@ -116,7 +115,7 @@ print(response.text)
 ---
 ## 4. Custom Function Calling (Tools) Syntax
 
-Register user-defined Python functions as callable tools that Gemini can invoke during reasoning.
+When Gemini needs live internal metadata—like BigQuery row counts or warehouse partitioning—you cannot bake that changing state into the prompt. Passing a typed Python function with a clear docstring directly in `tools=[get_table_metadata]` lets the SDK auto-generate the JSON schema so the model emits a structured `function_call` with `call.name` and `call.args`. Important: in this manual inspection pattern, the model does *not* execute the function for you—your app runs `get_table_metadata(**call.args)` and sends the result back in a follow-up turn.
 
 ```python
 # 1. Define custom function with clear type hints and docstring
@@ -161,7 +160,7 @@ if response.candidates and response.candidates[0].function_calls:
 ---
 ## 5. Supervised Fine-Tuning (SFT) Dataset Preparation Syntax
 
-Format training data into compliant newline-delimited JSON (`.jsonl`) for Vertex AI Supervised Fine-Tuning.
+When few-shot prompting still falls short on specialized migrations or internal DSL syntax, fine-tuning bakes those domain patterns directly into the model weights. Vertex AI SFT expects newline-delimited JSON (`.jsonl`) where each line is an independent JSON object containing a `messages` array with `system`, `user`, and `model` roles. Keep every line valid JSON with no trailing commas and ensure examples are diverse and high-quality—noisy training rows degrade accuracy fast.
 
 ```python
 import json

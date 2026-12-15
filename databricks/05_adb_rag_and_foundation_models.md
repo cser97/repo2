@@ -251,6 +251,7 @@ print("Answer:\n", answer)
 ### 14.8. Enterprise Prompt Engineering (Few-Shot & CoT)
 
 #### Few-Shot Prompting for Strict JSON Output
+When downstream pipelines parse LLM output programmatically, zero-shot prompts often return extra prose or inconsistent keys. Providing 2–3 concrete input/output examples directly in the system prompt anchors the model to the exact JSON schema and field types you expect.
 ```python
 few_shot_system_prompt = """You are a metadata extraction engine. Extract technical concepts into strict JSON.
 Schema: {"technology": string, "category": string, "production_ready": boolean}
@@ -266,6 +267,7 @@ Assistant: {"technology": "DuckDB", "category": "Embedded Engine", "production_r
 ```
 
 #### Chain-of-Thought (CoT) Prompting
+For complex diagnostic or architectural tasks, asking an LLM to jump straight to an answer increases reasoning errors. Breaking the system prompt into explicit step-by-step instructions forces the model to reason through intermediate facts before emitting its final recommendation.
 ```python
 cot_system_prompt = """You are a senior data architect. When diagnosing a performance bottleneck:
 1. First, think step-by-step through the Catalyst execution phases (Analysis, Logical, Physical).
@@ -279,7 +281,7 @@ cot_system_prompt = """You are a senior data architect. When diagnosing a perfor
 ### 14.9. MLflow GenAI Experiment Tracking & Latency Telemetry
 
 #### Telemetry & Evaluation Logging
-Track prompt versions, chunk sizes, top-$k$ retrieval counts, and execution latency in Databricks MLflow.
+Comparing RAG experiments by eyeball fails once you start tuning chunk sizes, embedding models, and `top_k` values together. Logging hyperparameters alongside latency and similarity scores in MLflow gives you a reproducible experiment ledger to pick the best-performing configuration before deployment.
 
 #### Production Python Syntax
 ```python

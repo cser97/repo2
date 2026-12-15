@@ -68,6 +68,13 @@ flowchart TD
         A1["01: Core T-SQL & Tables"] --> A2["02: Security & Performance"]
         A2 --> A3["03: Vector AI, DiskANN & CI/CD"]
     end
+    subgraph Track7["🧠 AI Engineering Syntax Track"]
+        AI1["01: Chunking, Embeddings & RRF"] --> AI2["02: 5 RAG Patterns & Citations"]
+        AI2 --> AI3["03: Prompts, JSON & Tools"]
+        AI3 --> AI4["04: ReAct, Multi-Agent & MCP"]
+        AI4 --> AI5["05: Memory, Guardrails & Retry"]
+        AI5 --> AI6["06: Ollama, SSE, LoRA & Evals"]
+    end
 ```
 
 ---
@@ -129,6 +136,15 @@ repo2/
 │   ├── 01-core-t-sql.md                           # ☁️ Guide 1: Temporal, Ledger, Graph, JSON & T-SQL
 │   ├── 02-security-performance.md                 # ☁️ Guide 2: RLS/DDM, Parameter Sniffing, Columnstore
 │   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
+│
+├── ai/
+│   ├── 01_chunking_embeddings_and_vectors.md      # 🧠 Guide 1: Cleaning, PII, Chunking, Embeddings, BM25 & RRF
+│   ├── 02_rag_patterns_and_citations.md           # 🧠 Guide 2: Naive, Advanced, CRAG, Self-RAG, Adaptive & GraphRAG
+│   ├── 03_prompts_structured_outputs_and_tools.md # 🧠 Guide 3: Gemini Roles, Pydantic JSON & Tool Calling
+│   ├── 04_agents_react_multiagent_and_mcp.md      # 🧠 Guide 4: ReAct Loop, Supervisor Handoffs & FastMCP
+│   ├── 05_memory_guardrails_caching_and_routing.md # 🧠 Guide 5: sqlglot AST Guardrails, Memory, Cache & 429 Retry
+│   ├── 06_serving_ollama_finetuning_and_evals.md  # 🧠 Guide 6: Ollama, FastAPI SSE, LoRA/QLoRA & RAG Triad
+│   └── README.md                                  # 📖 AI Syntax Index (pairs 1:1 with repo1/ai_engineering/)
 │
 ├── devops/
 │   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
@@ -239,6 +255,21 @@ Covers Azure SQL Database & SQL Server T-SQL internals, security, performance tu
 | **`01-core-t-sql.md`** | **Core T-SQL & Table Types** | Temporal, Ledger, Graph, In-Memory & External tables, `IDENTITY` vs `SEQUENCE`, CTEs/Windows, and native JSON handling. |
 | **`02-security-performance.md`** | **Security & Performance** | RLS, DDM, Always Encrypted, Least Privilege, Parameter Sniffing, Isolation Levels/Deadlocks, Columnstore, and Partitioning. |
 | **`03-ai-cicd-integration.md`** | **Vector AI, RAG & CI/CD** | SDK-style SQL projects (`.dacpac`), Change Tracking vs CDC, `VECTOR` + DiskANN + Hybrid Search (RRF), `AI_GENERATE_CHUNKS`, `sp_invoke_external_rest_endpoint`, DAB & SQL MCP Server. |
+
+---
+
+## 🧠 7. AI Engineering Code & Syntax Curriculum (`ai/`)
+
+Copy-pasteable Python syntax distilled from `Projectx/agentic-ai-playbook/` and `AI/notes/` (`T1–T13`), paired 1-to-1 with `repo1/ai_engineering/`.
+
+| Guide | Focus Area | Key Concepts Demonstrated |
+| :--- | :--- | :--- |
+| **`01_chunking_embeddings_and_vectors.md`** | **Ingestion, Embeddings & Search (`T1–T5`)** | Unicode cleaning, PII regex masking, `tiktoken`, fixed/section chunking, cosine math, BM25, RRF, FAISS & Chroma. |
+| **`02_rag_patterns_and_citations.md`** | **All 5 RAG Patterns (`T7`)** | Grounded context prompt, Query-Transform, CRAG, Self-RAG, Adaptive Router, lightweight GraphRAG & citation validation. |
+| **`03_prompts_structured_outputs_and_tools.md`** | **Prompts & Structured JSON (`T6`)** | `google-genai` roles/hyperparameters, Pydantic `response_schema`, function calling & Few-Shot/CoT template. |
+| **`04_agents_react_multiagent_and_mcp.md`** | **Agents & MCP (`T8`)** | Tool registry, bounded ReAct loop (`max_steps`), Supervisor/Worker handoffs & minimal `FastMCP` server. |
+| **`05_memory_guardrails_caching_and_routing.md`** | **Guardrails & Resilience (`T8, T12`)** | `sqlglot` read-only AST validator, sliding window memory, semantic cache, 429 backoff+jitter & model router. |
+| **`06_serving_ollama_finetuning_and_evals.md`** | **Serving, LoRA & Evals (`T9–T11, T13`)** | Ollama CLI/HTTP, FastAPI SSE streaming, `PEFT`/QLoRA setup, RAG Triad metrics & Docker vLLM command. |
 
 ---
 

@@ -9,7 +9,7 @@ and safety threshold filters).
 
 ---
 ## 1. Client Setup
-Initialize the unified Gemini client.
+Every multimodal call, grounding search, and sandboxed code execution request goes through a single `genai.Client` instance. Reading `GEMINI_API_KEY` from the environment keeps credentials out of source control while letting `types` supply typed config and multimodal part wrappers.
 
 ```python
 import os
@@ -25,7 +25,7 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", "your-api-key"))
 ## 2. Multimodal Vision & Image Input Syntaxes
 
 ### 2.1 Passing In-Memory Bytes / PIL Image
-Analyze images loaded from local files, byte streams, or HTTP URLs.
+When analyzing screenshots, charts, or user uploads already loaded in memory, you should not have to write temporary files to disk or upload them to cloud storage first. `types.Part.from_bytes()` wraps raw image bytes with their `mime_type` so you can pass `[image_part, prompt]` directly inside `contents`. Make sure `mime_type` matches the encoded format (`image/jpeg` vs `image/png`) or the API will reject the payload.
 
 ```python
 import io
@@ -56,8 +56,7 @@ print(response.text)
 ---
 
 ### 2.2 Passing Cloud Storage URIs (`gs://...`)
-Enterprise Vertex AI pattern: direct pointer to images stored in Google Cloud Storage without downloading
-bytes.
+Downloading large diagrams or hundreds of product photos into application memory just to re-upload them as base64 wastes bandwidth and hits inline payload size limits. `types.Part.from_uri()` passes a direct `gs://` pointer so Vertex AI reads the object straight from GCS server-side. This pattern requires the Vertex AI backend (`vertexai=True`) and read IAM permission for the bucket object.
 
 ```python
 # Pass direct GCS URI pointer (requires Vertex AI backend or signed access)
@@ -78,7 +77,7 @@ prompt = "Analyze this architecture diagram: list all compute engines and storag
 ---
 
 ### 2.3 PDF Document & Audio Analysis Syntax
-Pass PDFs or audio streams directly into the model context.
+Instead of chaining separate OCR parsers or speech-to-text services before prompting an LLM, Gemini ingests PDFs and audio streams natively through the same `types.Part.from_bytes()` helper. Just swap `mime_type` to `application/pdf` or `audio/mp3` and supply your extraction prompt in `contents`. For very large files (tens of MBs), prefer uploading via the Files API or passing a GCS URI instead of inline bytes.
 
 ```python
 # Pattern: Analyze PDF Document
@@ -104,7 +103,7 @@ pdf_part = types.Part.from_bytes(
 ---
 ## 3. Real-Time Tool Grounding: Google Search
 
-Anchor LLM responses in verifiable real-time web facts to eliminate hallucination.
+Static model weights go stale quickly and hallucinate version numbers, release notes, or current events. Attaching `types.Tool(google_search=types.GoogleSearch())` lets Gemini automatically issue live Google Search queries, synthesize the results, and return verifiable citations under `grounding_metadata.grounding_chunks`. Always check `if response.candidates and response.candidates[0].grounding_metadata:` before indexing because the model skips search when it judges the answer does not need live web facts.
 
 ```python
 # Enable Google Search Grounding Tool
@@ -140,8 +139,7 @@ if response.candidates and response.candidates[0].grounding_metadata:
 ---
 ## 4. Native Python Code Execution Tool Syntax
 
-Allow Gemini to generate and execute Python code in a secure sandbox to perform precise mathematical
-calculations.
+LLMs predict text probabilistically and frequently make arithmetic mistakes on percentiles, standard deviations, or multi-step stats. Enabling `types.Tool(code_execution=types.CodeExecution())` lets Gemini write Python code, run it inside a Google-managed sandbox, read the stdout, and return the exact computed answer. Keep `temperature=0.0` for reliable code generation and expect slightly higher latency due to the sandbox round-trip.
 
 ```python
 # Enable Python Code Execution
@@ -166,7 +164,7 @@ print(response.text)
 ---
 ## 5. Enterprise Safety Settings & Filter Thresholds
 
-Explicitly calibrate harm filtering thresholds for production enterprise data pipelines.
+Default moderation thresholds can occasionally block legitimate security, legal, or financial-governance prompts, or fail to meet stricter enterprise compliance rules. Passing an explicit list of `types.SafetySetting` objects inside `GenerateContentConfig` overrides the blocking sensitivity per `HarmCategory` from `BLOCK_NONE` up to `BLOCK_LOW_AND_ABOVE`. In production pipelines, check `finish_reason` on the response candidate so safety blocks are logged explicitly instead of crashing on an empty `response.text`.
 
 | Harm Category | Block Threshold Options |
 | :--- | :--- |

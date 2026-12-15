@@ -6,6 +6,8 @@
 
 ## 1. Data Integrity Constraints (`PRIMARY KEY`, `UNIQUE`, `CHECK`, `DEFAULT`, `FK`)
 
+Constraints enforce business rules inside the database engine so bad data gets rejected even if an app forgets to validate it. `PRIMARY KEY`, `UNIQUE`, `CHECK`, and `FOREIGN KEY` block duplicates, invalid ranges, and orphan rows, while `DEFAULT` fills omitted columns automatically. A classic gotcha shown in Example 3: passing an explicit `NULL` never triggers `DEFAULT`—it hits the `NOT NULL` error instead.
+
 ```sql
 -- Parent Table
 CREATE TABLE Customers (
@@ -46,6 +48,8 @@ VALUES (103, 1, 5, NULL);
 ## 2. Auto-Numbering: `IDENTITY` vs. `SEQUENCE`
 
 ### A. Using `IDENTITY` (Single Table Only)
+Use `IDENTITY(seed, increment)` when you want SQL Server to auto-generate surrogate integer IDs inside one standalone table. You omit the `TicketID` column during `INSERT`, and the engine assigns the next number automatically. Rolled-back inserts can leave gaps in the sequence, so never assume IDs are gap-free.
+
 ```sql
 CREATE TABLE SupportTickets (
     TicketID INT IDENTITY(1, 1) PRIMARY KEY, -- Starts at 1, increments by 1
@@ -58,6 +62,8 @@ VALUES ('Login timeout error');
 ```
 
 ### B. Using `SEQUENCE` (Shared Across Multiple Tables)
+Use `SEQUENCE` when multiple tables must draw unique IDs from one shared counter—like keeping `OnlineOrders` and `InStoreOrders` non-overlapping. It is a standalone database object invoked via `NEXT VALUE FOR` inside a column `DEFAULT` or explicit `INSERT`. Like `IDENTITY`, cached sequence values can produce gaps after restarts or rollbacks.
+
 ```sql
 -- 1. Create the standalone sequence object
 CREATE SEQUENCE GlobalOrderSeq
@@ -84,6 +90,8 @@ INSERT INTO InStoreOrders (Amount) VALUES (19.99);
 ---
 
 ## 3. Server-Side Programmability (`VIEW`, `iTVF`, `PROCEDURE`)
+
+Packaging reusable read and write logic on the server cuts duplicate SQL across apps and tightens security boundaries. `WITH SCHEMABINDING` locks a view's underlying table columns against accidental drops or type changes, and inline table-valued functions (iTVFs) get inlined by the optimizer like views for strong performance. Stored procedures bundle multi-step writes into one callable unit that can also carry `EXECUTE` permission without exposing raw tables.
 
 ```sql
 -- 1. View with SCHEMABINDING (prevents breaking changes to Customers table)
@@ -123,6 +131,8 @@ GO
 
 ## 4. CTEs & Window Functions
 
+Use a CTE paired with window functions when you need per-group rankings and running totals in a single readable pass instead of slow self-joins. `ROW_NUMBER` partitions by customer to grab the top 3 orders, while `SUM(...) OVER (... ROWS UNBOUNDED PRECEDING)` accumulates chronological spend. Adding `OrderID` as a tie-breaker prevents unstable ordering when two orders share the same `OrderDate`.
+
 ```sql
 -- Find the top 3 largest orders per customer + a running total of their spending
 WITH RankedOrders AS (
@@ -152,6 +162,8 @@ WHERE RowNum <= 3;
 ---
 
 ## 5. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`) & `EXISTS`
+
+Multi-step writes like decrementing stock and logging history must succeed or fail together so inventory never goes out of sync. `SET XACT_ABORT ON` forces automatic rollback on most runtime errors, while `TRY...CATCH` checks `@@TRANCOUNT > 0`, rolls back cleanly, and re-throws the original error with `THROW`. Below it, `EXISTS` runs a fast semi-join that stops scanning on the first matching order per customer.
 
 ```sql
 -- Safe Transaction with Error Handling
@@ -202,6 +214,8 @@ WHERE EXISTS (
 ## 6. Native JSON Handling
 
 ### A. Reading & Shredding JSON (`JSON_VALUE`, `JSON_QUERY`, `OPENJSON`)
+Operational APIs often land nested JSON payloads in a single column, and you need relational rows and columns for joins or BI reporting. `JSON_VALUE` returns a single scalar string, `JSON_QUERY` returns a JSON object/array fragment, and `CROSS APPLY OPENJSON ... WITH (...)` shreds an array into typed SQL rows. Guarding with `ISJSON(...) = 1` prevents malformed rows from aborting the query.
+
 ```sql
 -- Sample Input row in dbo.Orders:
 -- OrderID = 101
@@ -228,6 +242,8 @@ WHERE ISJSON(CAST(o.OrderJson AS NVARCHAR(MAX))) = 1;
 ```
 
 ### B. Building & Modifying JSON (`JSON_OBJECT`, `FOR JSON PATH`, `JSON_MODIFY`)
+Use these functions when SQL must output API-ready JSON responses or patch one property inside an existing JSON column without overwriting the whole document. `JSON_OBJECT` + `JSON_ARRAYAGG` builds nested arrays per group, `FOR JSON PATH, WITHOUT_ARRAY_WRAPPER` emits a single root object, and `JSON_MODIFY` updates a targeted path in place. Note that `JSON_VALUE` and `JSON_MODIFY` expect valid JSON syntax, so test paths carefully when properties are missing.
+
 ```sql
 -- 1. Build a JSON object per customer containing an array of their Order IDs
 -- Sample Input: Alice (CustomerID = 1) has Orders 101 and 105
@@ -261,6 +277,8 @@ WHERE OrderID = 101;
 ```
 
 ### C. Indexing & Querying JSON (`CREATE JSON INDEX`, `JSON_PATH_EXISTS`, `JSON_CONTAINS`)
+Filtering raw JSON text on large tables forces SQL Server to parse every row on a slow table scan. You can avoid that by either exposing a key through a computed column with a regular B-Tree index, or creating a native `CREATE JSON INDEX` across all paths on the JSON column (requires a clustered primary key). Pair those with `JSON_PATH_EXISTS` and `JSON_CONTAINS` to match keys and values cleanly.
+
 ```sql
 -- WHY INDEX? Searching raw JSON across 10M rows forces SQL to parse every row (slow Table Scan).
 -- Indexing pre-extracts or maps JSON paths so SQL jumps straight to matching rows (fast Index Seek).
@@ -293,6 +311,8 @@ WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- Matches 101 & 102 (k
 ## 7. Regex & Fuzzy Matching in T-SQL
 
 ### A. Regular Expressions (`REGEXP_LIKE`, `REGEXP_REPLACE`, `REGEXP_SUBSTR`)
+Built-in regex functions handle validation, cleanup, and extraction tasks that are brittle or unreadable with nested `LIKE`, `REPLACE`, and `SUBSTRING` calls. `REGEXP_LIKE` flags malformed emails, `REGEXP_REPLACE` strips non-digit punctuation from phone numbers, and `REGEXP_SUBSTR` pulls structured order codes from free text. Because regex expressions are CPU-heavy and non-SARGable, avoid leading-pattern regex scans on huge unindexed tables when simpler predicates work.
+
 ```sql
 -- 1. Validate email formats (find badly formatted emails)
 SELECT CustomerID, Email
@@ -313,6 +333,8 @@ FROM dbo.SupportTickets;
 ```
 
 ### B. Fuzzy Matching (`EDIT_DISTANCE`, `JARO_WINKLER_SIMILARITY`)
+Exact `=` joins miss typos like `'Jonathon'` vs `'Jonathan'` during customer deduplication or master-data matching. `EDIT_DISTANCE` counts character edits while `JARO_WINKLER_SIMILARITY` scores similarity from 0–100 and rewards matching prefixes. In the self-join, `a.CustomerID < b.CustomerID` prevents comparing a row with itself or returning mirrored duplicate pairs.
+
 ```sql
 -- Compare two similar names: 'Jonathon' vs 'Jonathan' (1 character difference)
 SELECT
@@ -331,6 +353,8 @@ WHERE JARO_WINKLER_SIMILARITY(a.CustomerName, b.CustomerName) >= 90;
 ---
 
 ## 8. SQL MCP Server Config (`.vscode/mcp.json`)
+
+This configuration registers a remote HTTP Model Context Protocol (MCP) server inside VS Code so AI assistants can discover and query your SQL tools safely through a hosted endpoint. Placing it in `.vscode/mcp.json` shares the server definition across your workspace without hardcoding database credentials in source files.
 
 ```json
 {

@@ -11,7 +11,7 @@ system instructions, and few-shot in-context demonstration templates.
 ## 1. SDK Installation & Client Initialization
 
 ### 1.1 Package Installation
-Install the unified Google GenAI client library.
+Install `google-genai`, the unified modern SDK that replaces the legacy `google-generativeai` package. Keeping `--upgrade` in notebooks ensures you get the latest `types` definitions, streaming helpers, and structured output support across both AI Studio and Vertex AI.
 
 ```python
 # %pip install --upgrade google-genai
@@ -20,8 +20,7 @@ Install the unified Google GenAI client library.
 ---
 
 ### 1.2 Dual-Backend Client Initialization
-Initialize the client for either **Google AI Studio** (API key for rapid prototyping / local run)
-or **Google Cloud Vertex AI** (IAM / Application Default Credentials for enterprise production).
+Prototypes run fastest with an AI Studio API key, while enterprise production requires IAM authentication, regional routing, and auditability through Vertex AI. The `google-genai` SDK uses the exact same `genai.Client` class for both backends—pass `api_key` for AI Studio (or let it auto-read `GEMINI_API_KEY`), or flip `vertexai=True` with `project` and `location` to authenticate via ADC/Workload Identity. Keep all downstream `client.models.*` calls unchanged when promoting code from dev to prod.
 
 ```python
 import os
@@ -47,8 +46,7 @@ client_vertex = genai.Client(
 ## 2. Text Generation Modes
 
 ### 2.1 Standard Generation (All-At-Once)
-Waits for the entire answer to finish, then returns the full response at once. Best for batch scripts and ETL
-pipelines.
+Batch ETL jobs, automated SQL audits, and background summarizers need the complete answer in one object rather than incremental chunks. `client.models.generate_content()` blocks until generation finishes, exposing the text on `response.text` and exact billing counts on `response.usage_metadata`. Always log `prompt_token_count` and `candidates_token_count` in batch pipelines so you can catch runaway prompts early.
 
 ```python
 # Default model choice: gemini-2.5-flash for speed and cost efficiency
@@ -65,7 +63,7 @@ print(f"Token Usage: Prompt={response.usage_metadata.prompt_token_count}, Output
 ---
 
 ### 2.2 Streaming Content Generation
-Streams response tokens in real-time as they are decoded, eliminating user wait time on long responses.
+Waiting 5–10 seconds for a long response makes CLI tools and chat UIs feel frozen even when generation is healthy. `generate_content_stream()` yields partial response chunks as soon as tokens are decoded so you can print or render them immediately. Always guard with `if chunk.text:` because final metadata chunks can contain `None` or empty text.
 
 ```python
 response_stream = client_aistudio.models.generate_content_stream(
@@ -82,7 +80,7 @@ print()
 ---
 
 ### 2.3 Asynchronous Generation (AsyncIO)
-Non-blocking async call for concurrent pipelines and high-throughput async event loops.
+Calling the synchronous `generate_content()` inside a FastAPI route or batch coroutine blocks the entire event loop while waiting on Gemini's HTTP response. Switching to the `.aio` namespace (`await client.aio.models.generate_content(...)`) frees the event loop to handle other requests concurrently. Remember that inside notebooks or scripts you must `await` it inside an active event loop or run it via `asyncio.run(...)`.
 
 ```python
 import asyncio
@@ -137,8 +135,7 @@ print(response.text)
 ---
 ## 4. System Instructions Syntax
 
-Define persona, behavioral boundaries, and operational guardrails across turns.
-System instructions are passed inside `GenerateContentConfig(system_instruction=...)`.
+Putting persona rules, formatting constraints, and length limits inside every user prompt wastes boilerplate and makes multi-turn behavior drift. Passing `system_instruction` inside `GenerateContentConfig` separates privileged developer rules from untrusted user input and keeps the model anchored across turns. Pair it with a low `temperature` (`0.0–0.2`) when you need strict rule compliance rather than conversational variety.
 
 ```python
 # Enforce role, tone, and strict output format constraints
@@ -169,8 +166,7 @@ print(response.text)
 ---
 ## 5. Few-Shot In-Context Prompting Syntax
 
-Condition the model on exact output formats and domain translations by embedding demonstrations directly in
-the prompt.
+Describing a strict dialect mapping or output format purely in prose often yields inconsistent phrasing or extra commentary. Embedding a handful of `Input: / Output:` examples directly in the prompt teaches the model the exact transformation pattern via in-context learning—ending with a dangling `Output:` cues completion in the same format. Set `temperature=0.0` so the model commits deterministically to the demonstrated pattern instead of paraphrasing.
 
 ```python
 few_shot_prompt = """

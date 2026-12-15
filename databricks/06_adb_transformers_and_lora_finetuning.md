@@ -278,8 +278,7 @@ peft_model.print_trainable_parameters()
 ### 15.7. Training Execution & Evaluation with Hugging Face Trainer
 
 #### Trainer Execution Lifecycle
-Hugging Face `Trainer` orchestrates batching, gradient clipping, forward passes, cross-entropy 
-loss computation, backward propagation over adapter matrices, and evaluation metrics logging.
+Hugging Face `Trainer` orchestrates batching, gradient clipping, forward passes, cross-entropy loss computation, backpropagation over the trainable adapter matrices, and epoch-end evaluation. Calling `save_pretrained()` writes only the lightweight LoRA adapter weights (<15 MB) instead of duplicating the entire base model, keeping checkpoint storage cheap and fast to swap at serving time.
 
 #### Production Python Syntax
 ```python

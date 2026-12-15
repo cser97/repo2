@@ -372,8 +372,7 @@ WHEN NOT MATCHED THEN
 ### 6.4. Time Travel: Historical Auditing & Rollback Operations
 
 #### Mechanics & Snapshot Isolation
-Because Delta Lake retains historical Parquet files and commit logs, queries can inspect older 
-snapshots by version index or timestamp.
+Because Delta Lake retains historical Parquet files and commit logs, you can query older snapshots by version number or timestamp for auditing and reproducing bugs. Inspecting `history()` reveals every commit and its metrics, and `RESTORE TABLE` rolls back a bad write by recording a new commit rather than destroying history.
 
 #### Production PySpark & SQL Syntax
 ```python
@@ -449,6 +448,8 @@ TBLPROPERTIES (delta.enableChangeDataFeed = true);
 -- Enable CDF on existing table
 ALTER TABLE catalog_prod.silver.customers SET TBLPROPERTIES (delta.enableChangeDataFeed = true);
 ```
+
+Once CDF is enabled, downstream jobs can read only the rows that changed since a given commit version or timestamp instead of rescanning the full table. Each returned row includes `_change_type` (`insert`, `update_preimage`, `update_postimage`, or `delete`) so you can accurately propagate updates and deletes to Silver/Gold marts.
 
 ```python
 # Downstream ETL: Read row-level CDC mutations incrementally starting from version 1
@@ -535,7 +536,7 @@ DESCRIBE DETAIL catalog_prod.silver.external_orders;
 ### 7.2. Ephemeral Query References: Temp Views vs. Global Temp Views
 
 #### Scope & Lifecycle Comparison
-Temporary views provide named SQL handles over DataFrames without writing data to cloud storage.
+Temporary views give you named SQL handles over a DataFrame without writing data to cloud storage or registering anything in Unity Catalog. Local temp views disappear when the notebook session ends, whereas global temp views stay visible to all notebooks on the same cluster under the `global_temp.` prefix until the cluster restarts.
 
 #### Production PySpark Syntax
 ```python

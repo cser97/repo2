@@ -8,7 +8,7 @@ vectorization, temporal features, and relational joins.
 
 ## 14. Core Pandas Data Engineering Syntax
 ### 14.1 Ingestion, Concat & Dictionary Conversion (`pd.DataFrame.from_dict`, `pd.concat`)
-Creating DataFrames from nested dictionaries and stacking tabular datasets.
+API metadata often arrives as nested dictionaries keyed by entity name, while batch ingestion yields multiple partial DataFrames that must be stacked into one table. `pd.DataFrame.from_dict(..., orient='index')` turns top-level dict keys into row indices, so chaining `.reset_index().rename(...)` promotes them back into a proper column. Always pass `ignore_index=True` to `pd.concat()` so duplicate row indices (`0, 1, 0`) do not cause subtle misalignment during joins or `.loc` lookups.
 
 ```python
 import pandas as pd
@@ -47,7 +47,7 @@ Concatenated Articles:
 ---
 
 ### 14.2 Deduplication & Missing Value Handling (`drop_duplicates`, `fillna`, `notnull`)
-Deduplicating primary keys and filtering out missing metrics without dropping valid rows.
+Retries and CDC replays frequently produce duplicate primary keys and sparse nulls that inflate aggregations if left unchecked. `drop_duplicates(subset=['article_id'])` keeps the first occurrence per key, `.fillna()` imputes safe defaults for categorical columns, and `.notnull()` filters out rows missing required metrics. Chaining `.reset_index(drop=True)` after dropping rows keeps row indices contiguous without inserting an unwanted `index` column.
 
 ```python
 df_raw = pd.DataFrame({
@@ -78,7 +78,7 @@ Deduplicated & Filtered Records:
 ---
 
 ### 14.3 Type Coercion & Nullable Types (`Int64`, `boolean`, `to_numeric`)
-Handling missing values in integer and boolean columns without converting them to floats.
+Standard NumPy `int64` and `bool` columns cannot store missing values, so a single `NaN` silently promotes integers to `float64` (turning ID `100` into `100.0`). `pd.to_numeric(..., errors='coerce')` converts bad strings to `NaN` instead of crashing, and casting to capitalized Pandas nullable types (`Int64`, `boolean`) preserves real `<NA>` markers without losing exact integer/boolean semantics. Remember to check with `pd.isna()` because `<NA>` raises `TypeError` in plain Python `if val:` comparisons.
 
 ```python
 s_raw_numbers = pd.Series(["100", "250", None, "bad_data"])
@@ -110,7 +110,7 @@ dtype: boolean
 ---
 
 ### 14.4 Vectorized String Operations (`.str`) & Taxonomy Mapping (`.replace`, `.map`)
-Standardizing company names and mapping messy category tags into unified taxonomy.
+Row-by-row Python loops over text columns are slow and verbose when normalizing messy entity aliases or category labels. The `.str` accessor applies vectorized methods like `.strip()` across the entire Series, and `.replace(mapping)` swaps matching dictionary keys while leaving unmapped values intact (unlike `.map()`, which turns unmapped values into `NaN`). Always run `.str.strip()` before `.replace()` so trailing spaces like `' AWS '` do not miss the alias key `'AWS'`.
 
 ```python
 df_messy = pd.DataFrame({
@@ -141,7 +141,7 @@ company_clean   category_clean
 ---
 
 ### 14.5 DateTime Parsing & Temporal Dimensions (`pd.to_datetime`, `.dt`)
-Parsing mixed multi-format dates safely and extracting temporal dimensions.
+Upstream feeds routinely mix ISO, US, and European date strings in the same column, causing strict parsers to crash mid-pipeline. `pd.to_datetime(..., format='mixed', utc=True, errors='coerce')` normalizes varied formats into a single UTC `datetime64` Series while turning unparseable junk into `NaT`. Once parsed, the `.dt` accessor extracts calendar dimensions (`year`, `quarter`, `month`) vectorized, and casting them to `Int64` preserves nulls instead of turning them into floats.
 
 ```python
 raw_dates = pd.Series(['21-Feb-20', '02/23/2023', '17-02-2022', '2024-11-05'])
@@ -170,7 +170,7 @@ raw_date  date_clean  year  quarter  month year_month
 ---
 
 ### 14.6 Row-Wise Multi-Column Apply (`df.apply(axis=1)`)
-Performing currency conversions and dynamic calculations combining multiple columns.
+Some business rules—like currency conversion using a per-row FX lookup—depend on values from multiple columns simultaneously. `df.apply(func, axis=1)` passes each row as a Series to your function, and `fx_rates.get(r['currency'], 1.0)` provides a safe fallback for unmapped currencies. Because `axis=1` loops in Python, reserve it for small/medium DataFrames or complex rules; for millions of rows, prefer vectorized `.map()` multiplication.
 
 ```python
 df_financials = pd.DataFrame({
@@ -199,7 +199,7 @@ amount currency  usd_amount  usd_amount_M
 ---
 
 ### 14.7 Relational Merging (`pd.merge`)
-Left-joining articles with company metadata and computing derived features.
+Enriching fact records with dimension metadata requires joining on differently named keys without accidentally dropping unmatched facts. Using `how='left'` with `left_on` and `right_on` keeps every row from `df_arts` and populates `NaN` for missing companies (like `Cohere`), then `.drop(columns=['company_name'])` removes the duplicate join key. Watch for many-to-many explosions if `df_comps` has duplicate keys—validate uniqueness with `validate='many_to_one'` in production.
 
 ```python
 df_arts = pd.DataFrame({
@@ -242,7 +242,7 @@ article_id company_name_clean  pub_year        industry  founded_year  \
 ---
 
 ### 14.8 GroupBy & Named Aggregations (`groupby().agg(...)`)
-Computing business summaries with clean, explicit column names in a single operation.
+Standard `.groupby().agg({'arr_M': ['count', 'mean']})` produces awkward MultiIndex column headers that break downstream SQL writes and JSON exports. Named aggregation syntax (`col_alias=('source_col', 'func')`) computes multiple summaries in one pass and outputs flat, explicit column names. Always call `.reset_index()` if you need the grouping key (`company`) back as a regular column instead of the DataFrame index.
 
 ```python
 df_arr = pd.DataFrame({
@@ -270,7 +270,7 @@ company  obs_count  latest_arr  avg_arr  peak_arr
 ---
 
 ### 14.9 Multi-Condition Boolean Masking
-Complex filtering with combined conditions (`&`, `|`) for downstream dataset extraction.
+Extracting filtered cohorts based on multiple business rules quickly becomes unreadable and bug-prone when written as chained slices. Assigning a composed boolean mask with vectorized `&` (AND) and `|` (OR) isolates the rule cleanly, keeps memory overhead low, and guarantees parentheses enforce the intended precedence (`(A | B) & C & D`). Calling `.reset_index(drop=True)` on the filtered output prevents sparse index gaps in downstream code.
 
 ```python
 df_market = pd.DataFrame({

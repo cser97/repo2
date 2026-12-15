@@ -7,7 +7,7 @@ A complete reference for scalar/correlated subqueries, chained ETL CTEs, recursi
 functions, and transaction control (TCL).
 
 ## 1. Database Setup & Query Engine
-Initialize the in-memory SQLite relational engine with formatting helpers:
+This sets up a standalone in-memory SQLite sandbox so every subquery, CTE, and window function in this guide runs cleanly without an external database. Enabling `PRAGMA foreign_keys = ON` enforces referential integrity, while `run_query` and `run_exec` print formatted result tables or run multi-statement scripts.
 
 ```python
 import sqlite3
@@ -89,7 +89,7 @@ print("Baseline relational schema and seed records ready.")
 
 ## 8. Subqueries & Derived Tables
 ### 8.1 Scalar Subquery in `SELECT`
-Evaluating a single-value subquery in the projection.
+A scalar subquery computes a single value—like the company average salary—and displays it alongside every detail row without collapsing the table via `GROUP BY`. That makes row-to-benchmark deltas like `salary - avg` straightforward in one query. If the subquery accidentally returns more than one row, the engine raises a runtime error.
 
 ```python
 run_query("""
@@ -119,7 +119,7 @@ Fiona Gallagher | 6500.0  | 8845.83            | -2345.83
 ---
 
 ### 8.2 Subquery in `WHERE` with `IN`
-Filtering using a subquery result list.
+Use an `IN` subquery to filter one table against a dynamic list produced by another table, avoiding hardcoded IDs. The inner query finds high-budget departments and the outer query returns employees belonging to them. Avoid `NOT IN` when the subquery can return `NULL`, because a single `NULL` makes `NOT IN` return zero rows—prefer `NOT EXISTS` instead.
 
 ```python
 run_query("""
@@ -146,7 +146,7 @@ Diana Prince  | 2       | 11550.0
 ---
 
 ### 8.3 Correlated Subquery with `EXISTS`
-Subquery referencing values from the outer query.
+`EXISTS` checks whether at least one matching row exists for each outer row, making it ideal for semi-joins like finding departments with high earners. Because it stops scanning on the first match and ignores the selected value (`SELECT 1`), it avoids duplicate rows and often outperforms `IN` or `JOIN + DISTINCT`. Unlike `NOT IN`, `NOT EXISTS` also handles `NULL` keys safely.
 
 ```python
 run_query("""
@@ -171,7 +171,7 @@ dept_id | dept_name
 ---
 
 ### 8.4 Derived Table (Subquery in `FROM`)
-Treating a subquery like a temporary table.
+A derived table wraps a grouped query inside `FROM (...)` so the outer query can filter, join, or format its aggregated output as if it were a regular table. Most SQL engines require an alias (`AS dept_summary`) to reference its columns. When queries nest more than one level deep, switch to CTEs for readability.
 
 ```python
 run_query("""
@@ -203,7 +203,7 @@ dept_id | staff_count | payroll
 
 ## 9. Common Table Expressions (CTEs)
 ### 9.1 Basic `WITH` CTE
-Defining a named temporary result set for cleaner, modular queries.
+A Common Table Expression (`WITH`) names a temporary result set at the top of a query so you can read logic top-to-bottom instead of digging inside nested subqueries. It exists only for that single statement and creates no permanent object on disk. Note that in many engines, referencing a CTE multiple times may re-evaluate it unless materialized.
 
 ```python
 run_query("""
@@ -232,7 +232,7 @@ Marketing     | 6250.0
 ---
 
 ### 9.2 Chained Multi-Step CTEs
-Passing data through sequential processing steps.
+Chaining CTEs lets you break a complex ETL transformation into small, testable stages—filter first, aggregate second, then join to dimension names. Each CTE can reference any earlier CTE in the same `WITH` block, separated by commas without repeating the `WITH` keyword. This keeps business rules easy to review and debug step by step.
 
 ```python
 run_query("""
@@ -261,7 +261,7 @@ Data Platform | 2
 ---
 
 ### 9.3 Recursive CTE: Sequence Generator
-Generating a sequence of numbers from anchor to termination.
+A recursive CTE generates sequences, date spines, or walks parent-child hierarchies like org charts when no lookup table exists. It starts from the anchor query (`SELECT 1`), feeds each round into the recursive member via `UNION ALL`, and stops when the `WHERE` condition turns false. Forgetting or breaking the termination condition triggers an infinite loop or hits the engine's recursion depth limit.
 
 ```python
 run_query("""
@@ -293,7 +293,7 @@ n | score
 
 ## 10. Window / Analytic Functions
 ### 10.1 Ranking Window Functions
-`ROW_NUMBER`, `RANK`, `DENSE_RANK`, and `NTILE` across the dataset.
+Window functions rank every row without collapsing duplicates the way `GROUP BY` does. `ROW_NUMBER` assigns unique sequential integers, `RANK` ties equal values with gaps (1, 1, 3), `DENSE_RANK` ties without gaps (1, 1, 2), and `NTILE(3)` splits rows into three roughly equal buckets. Because window functions run after `WHERE` and `GROUP BY`, wrap them in a CTE (or use `QUALIFY` where supported) to filter by rank.
 
 ```python
 run_query("""
@@ -325,7 +325,7 @@ Evan Wright     | 6000.0  | 6       | 6        | 6              | 3
 ---
 
 ### 10.2 Partitioned Window Ranking
-Computing rankings independently within each department (`PARTITION BY`).
+Adding `PARTITION BY dept_id` restarts the ranking independently inside each department rather than across the whole company. That lets you answer "top N per group" questions—like the highest-paid engineer, data lead, and marketer—in a single scan. Sort ties explicitly in `ORDER BY` if you need reproducible `ROW_NUMBER` assignments.
 
 ```python
 run_query("""
@@ -356,7 +356,7 @@ dept_id | name            | salary  | rank_in_dept
 ---
 
 ### 10.3 Offset / Value Window Functions (`LAG` & `LEAD`)
-Accessing data from previous or subsequent rows without self-joins.
+`LAG` peeks at a prior row and `LEAD` peeks at a following row inside the ordered window, eliminating clunky self-joins for period-over-period comparisons. The first row has no predecessor so `LAG` returns `NULL` unless you supply a default third argument (e.g. `LAG(salary, 1, 0)`). Always include an unambiguous `ORDER BY` so "previous" and "next" rows stay deterministic.
 
 ```python
 run_query("""
@@ -388,7 +388,7 @@ Evan Wright     | 2023-02-01 | 6000.0  | 6500.0            | -500.0
 ---
 
 ### 10.4 Running Cumulative Total
-Calculating progressive cumulative sums (`ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`).
+A running total keeps a progressive sum across rows—useful for tracking cumulative payroll, cash flow, or year-to-date revenue. Specifying `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` sums strictly one physical row at a time from the start of the partition. Without explicit `ROWS`, SQL defaults to `RANGE`, which groups tied `ORDER BY` dates together and can make intermediate running totals jump unexpectedly.
 
 ```python
 run_query("""
@@ -423,7 +423,7 @@ Evan Wright     | 2023-02-01 | 6000.0  | 53075.0
 
 ## 11. Views, Triggers & Transactions (TCL)
 ### 11.1 `CREATE VIEW`
-Saving reusable SQL queries as virtual tables.
+A view saves a complex join or filter as a named virtual table so analysts query clean business columns without rewriting boilerplate joins. Standard views store only the SQL definition, not the data, so every query reads fresh rows from the underlying tables. Because it still executes the full underlying query, avoid stacking views on top of views unnecessarily.
 
 ```python
 run_exec("""
@@ -456,7 +456,7 @@ emp_id | name          | dept_name     | salary
 ---
 
 ### 11.2 `CREATE TRIGGER` for Audit Logging
-Automatically logging updates when salary changes.
+Triggers run automatically when an `INSERT`, `UPDATE`, or `DELETE` hits a table—ideal for immutable audit trails that apps cannot forget to log. `AFTER UPDATE OF salary` fires only when that column changes, and `WHEN OLD.salary <> NEW.salary` skips no-op updates. Overusing heavy triggers slows down bulk writes and hides side effects, so keep trigger bodies small and fast.
 
 ```python
 run_exec("""
@@ -495,7 +495,7 @@ log_id | emp_id | old_salary | new_salary | changed_at
 ---
 
 ### 11.3 Transaction Control (`BEGIN`, `ROLLBACK`, `COMMIT`)
-Ensuring atomicity and safely reverting uncommitted transactions.
+Transactions group multiple statements into an all-or-nothing unit so partial failures never leave data half-updated. Calling `BEGIN TRANSACTION` starts tracking changes in a reversible state, `COMMIT` makes them permanent, and `ROLLBACK` discards everything back to the starting snapshot. Always wrap multi-step financial or inventory updates in a transaction with rollback handling on errors.
 
 ```python
 conn.execute("BEGIN TRANSACTION;")

@@ -319,7 +319,7 @@ with ThreadPoolExecutor(max_workers=15) as executor:
 ### 3.5. Production Metastore Maintenance, SG Sync & GDPR Extraction
 
 #### Security Group Delta Synchronization (`EXCEPT`)
-Instead of scanning entire identity directories, delta synchronization uses set difference:
+Syncing thousands of users one by one against the Databricks SCIM API quickly hits rate limits. Using SQL `EXCEPT` computes the set difference between your identity directory and current metastore users, returning only net-new accounts that need to be provisioned.
 ```sql
 -- Identify newly onboarded users requiring security group enrollment
 SELECT user_principal_name FROM active_directory_users

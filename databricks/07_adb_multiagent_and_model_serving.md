@@ -335,6 +335,7 @@ with mlflow.start_run(run_name="multiagent_pyfunc_packaging"):
 ### 16.7. Low-Latency REST & Databricks SDK Endpoint Invocation
 
 #### Databricks Python SDK Deployment & Scoring
+The Databricks SDK lets you provision, update, and test Model Serving endpoints directly from CI/CD scripts or notebooks without hand-crafting REST requests. `create_and_wait()` blocks until the endpoint container is healthy, and `scale_to_zero_enabled=True` drops idle compute costs to zero at the trade-off of a cold-start delay on the first request.
 ```python
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.serving import EndpointCoreConfigInput, ServedEntityInput
@@ -366,6 +367,7 @@ print("Inference Result:", response.predictions)
 ```
 
 #### Raw HTTP REST Invocations
+External apps, microservices, and non-Python clients invoke deployed endpoints over HTTPS using a bearer token and a JSON payload wrapped in `dataframe_records`. Always keep the payload schema aligned with the MLflow model signature logged at registration time to avoid 400 serialization errors.
 ```bash
 curl -X POST https://<workspace-url>/serving-endpoints/enterprise-multiagent-endpoint/invocations \
   -H "Authorization: Bearer <dapi-token>" \

@@ -267,8 +267,7 @@ connection_props = {
 ### 2.3. Dynamic ABFSS Cross-Workspace Path Resolution
 
 #### Architecture & Multi-Lakehouse Federation
-Accessing assets residing in other workspaces or external lakehouses requires constructing valid 
-ABFSS (Azure Blob File System Secure) URI paths using Workspace GUIDs and Lakehouse GUIDs.
+Use a fully qualified `abfss://` path when a notebook needs to read a Delta table sitting in another workspace or lakehouse without copying it into local storage. Combining the target Workspace GUID and Lakehouse GUID builds a direct OneLake URI that `spark.read.format("delta").load()` reads in place, provided the caller has read permission on the remote asset.
 
 #### Production PySpark Syntax
 ```python

@@ -368,8 +368,7 @@ df_delta = spark.read.format("delta").load("abfss://silver@storage.dfs.core.wind
 ### 3.4. SQL Tables & Temporary View Interoperability
 
 #### Concept & View Lifecycles
-Spark allows seamless transition between PySpark DataFrame operations and ANSI SQL queries by 
-registering DataFrames as Temporary Views.
+Spark lets you switch seamlessly between PySpark DataFrames and ANSI SQL by registering DataFrames as temporary views—no data is copied or written to storage. `createOrReplaceTempView` is scoped to the current session, while `createGlobalTempView` persists across sessions on the same cluster under the `global_temp` namespace.
 
 #### Production PySpark Syntax
 ```python
@@ -434,6 +433,7 @@ millions of files incrementally from cloud object storage (ADLS Gen2, AWS S3, GC
 ### 3.6. Auto Loader Production Implementation (3-Step Pipeline)
 
 #### Step 1: Simulate Landing Zone Files
+This step creates two small CSV files in a landing directory to simulate an initial daily drop from an upstream system. In production, ADF, an external vendor, or an app writes files to an ADLS Gen2 container instead.
 ```python
 # Simulate incoming daily landing batch in ADLS Gen2
 batch1_file1 = """order_id,product,amount,order_date
@@ -450,6 +450,7 @@ dbutils.fs.put("/tmp/practice/landing/orders/batch1_file2.csv", batch1_file2, ov
 ```
 
 #### Step 2: Ingest via Auto Loader with trigger(availableNow=True)
+Auto Loader (`cloudFiles`) incrementally discovers and ingests new landing files into a Delta table without you tracking processed filenames manually. `schemaLocation` persists the inferred schema for evolution, `checkpointLocation` tracks processed files in RocksDB for exactly-once guarantees, and `trigger(availableNow=True)` drains all pending files in micro-batches and stops cleanly like a batch job.
 ```python
 # Define Auto Loader stream with schema inference and checkpointing
 df_autoloader_stream = (spark.readStream
@@ -473,6 +474,7 @@ print("Batch 1 successfully ingested into Bronze Delta table.")
 ```
 
 #### Step 3: Incremental Arrival & Execution
+When a new file lands, re-running the exact same Auto Loader query reads only the unseen file (`batch2_file1.csv`) and skips the files already recorded in `checkpointLocation`. Never delete the checkpoint directory in production, or Auto Loader will reprocess the entire landing folder and create duplicate rows.
 ```python
 # Simulate newly arrived files (Batch 2)
 batch2_file = """order_id,product,amount,order_date

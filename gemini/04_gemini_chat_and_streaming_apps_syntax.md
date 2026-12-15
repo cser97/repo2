@@ -9,7 +9,7 @@ and containerizing services with Docker for Cloud Run deployment.
 
 ---
 ## 1. Client Setup
-Initialize the unified Gemini client.
+Initialize a single `genai.Client` before creating chat sessions or wiring it into web UI state. Reading `GEMINI_API_KEY` from the environment keeps credentials portable between local development and Cloud Run containers.
 
 ```python
 import os
@@ -24,7 +24,7 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", "your-api-key"))
 ---
 ## 2. Stateful Multi-Turn Chat Sessions (`client.chats.create`)
 
-Manage conversations with automatic history tracking across turns.
+Stateless `generate_content()` calls force you to manually append and resend the entire conversation array on every follow-up question. `client.chats.create()` wraps that boilerplate into a session object that automatically records each user prompt and model reply so follow-ups like "How do I fix it?" keep full context. Note that `config` (including `system_instruction`) applies across every turn in the session, and long conversations eventually grow input token cost unless truncated or reset.
 
 ```python
 # 1. Initialize multi-turn chat session with optional system instructions
@@ -50,7 +50,7 @@ print(turn2.text)
 ---
 
 ### 2.2 Streaming in Multi-Turn Chat
-Stream tokens during interactive conversation turns using `chat.send_message_stream()`.
+Interactive chat assistants feel sluggish when users wait for an entire SQL query or explanation before seeing the first word. `chat.send_message_stream()` streams chunks incrementally while still recording the completed turn into the session history automatically. Always check `if chunk.text:` before printing so empty metadata chunks do not raise `TypeError`.
 
 ```python
 response_stream = chat.send_message_stream("Show the exact BigQuery SQL statement.")
@@ -63,7 +63,7 @@ print()
 ---
 
 ### 2.3 Inspecting & Pre-populating Chat History
-Export conversation turns or pre-seed a session with prior database chat logs.
+Stateless web backends and restartable notebooks lose in-memory chat context whenever a process restarts or a user reloads the tab. `chat.get_history()` exports the ordered `Content` turns so you can persist them to a database or inspect token contents, and passing `history=history` into a new `client.chats.create()` restores the conversation seamlessly. Remember that Gemini expects alternating `user` and `model` turns in seeded history.
 
 ```python
 # Inspect conversation history from active session
@@ -84,7 +84,7 @@ for msg in history:
 ---
 ## 3. Streamlit Real-Time Token Streaming Syntax
 
-Complete reactive code recipe for streaming Gemini chunks in Streamlit using `st.write_stream`.
+Streamlit reruns the entire Python script top-to-bottom on every user interaction, so plain local variables wipe out chat history and re-create clients on each message. Storing `client` and `messages` in `st.session_state` preserves state across reruns, while wrapping `generate_content_stream()` in a generator function passed to `st.write_stream()` renders tokens live and returns the assembled `full_response` string for history. Notice this snippet uses stateless `generate_content_stream` for simplicity—swap to `st.session_state.chat.send_message_stream()` when you want true multi-turn memory.
 
 ```python
 streamlit_app_code = """
@@ -139,7 +139,7 @@ print("Streamlit streaming integration recipe ready.")
 ---
 ## 4. Production Containerization Syntax (Dockerfile)
 
-Production multi-stage Dockerfile packaging a Streamlit + Gemini app for Google Cloud Run on port `8080`.
+Running Streamlit with local defaults fails on Cloud Run because the app binds to `localhost` instead of all interfaces and ignores headless container requirements. This `python:3.11-slim` Dockerfile installs `requirements.txt` first to leverage Docker layer caching, sets `PYTHONUNBUFFERED=1` so logs stream immediately to Cloud Logging, and binds Streamlit to `0.0.0.0:8080` with `--server.headless=true`. Remember to supply `GEMINI_API_KEY` via Cloud Run environment variables or Secret Manager at deploy time—never bake keys into the image.
 
 ```python
 dockerfile_syntax = """
@@ -172,7 +172,7 @@ print("Dockerfile syntax ready.")
 ---
 ## 5. Cloud Run CLI Deployment Pipeline
 
-Bash automation commands to build the image via Cloud Build and deploy to Cloud Run.
+Shipping a containerized Gemini app manually through the Cloud Console is slow and impossible to reproduce reliably across environments. This bash pipeline ensures an Artifact Registry repo exists, builds and pushes the image remotely via Cloud Build (no local Docker daemon required), and deploys a managed Cloud Run service matching port `8080` with `1Gi` RAM. Notice `--allow-unauthenticated` exposes the app publicly—drop it or front it with IAP for internal enterprise tools.
 
 ```python
 deployment_cli_commands = """

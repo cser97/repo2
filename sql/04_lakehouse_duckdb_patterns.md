@@ -7,7 +7,7 @@ A complete reference for query plan inspection, modern analytical DuckDB queries
 extraction, and Lakehouse `MERGE INTO`.
 
 ## 1. Database Setup & Query Engine
-Initialize the in-memory SQLite and DuckDB relational engines with seed tables:
+This sets up an in-memory SQLite engine alongside helper functions so the query-plan and analytical examples run locally without external servers. Enabling `PRAGMA foreign_keys = ON` enforces key integrity, while `run_query` prints aligned result tables for quick visual inspection.
 
 ```python
 import sqlite3
@@ -111,7 +111,7 @@ print("Salary audit log initialized with historical records.")
 
 ## 12. Query Planning & Optimization
 ### 12.1 `EXPLAIN QUERY PLAN` on Indexed Lookup
-Inspecting execution plan using an index.
+Before trusting a query in production, inspect its execution plan to confirm the engine actually uses your index. `EXPLAIN QUERY PLAN` outputs the strategy without executing heavy row transfers—look for `SEARCH ... USING INDEX`, which signals a fast B-Tree lookup. Exact equality predicates on indexed columns like `email` usually hit the index immediately.
 
 ```python
 run_query("""
@@ -132,7 +132,7 @@ id | parent | notused | detail
 ---
 
 ### 12.2 `EXPLAIN QUERY PLAN` on Full Table Scan
-Inspecting execution plan when no index is available.
+Use `EXPLAIN QUERY PLAN` to catch hidden full table scans that crawl at scale even if they feel instant on six sample rows. A leading wildcard like `LIKE '%Smith%'` prevents a B-Tree index seek because keys are sorted left-to-right, forcing `SCAN employees` across every row. To fix that pattern in production, use full-text search indexes instead of leading-wildcard `LIKE`.
 
 ```python
 run_query("""
@@ -154,7 +154,7 @@ id | parent | notused | detail
 
 ## 13. Analytical Warehouse Patterns & DuckDB
 ### 13.1 Counting Unique Entities (`COUNT(DISTINCT)`)
-Counting distinct values vs total rows within grouped categories.
+After a `LEFT JOIN`, plain `COUNT(*)` counts unmatched placeholder rows as `1` instead of `0`, which inflates entity metrics. Counting `e.emp_id` skips `NULL` rows so empty departments like `Executive` accurately show `0`, and `COUNT(DISTINCT col)` collapses duplicates inside each group. Heavy `COUNT(DISTINCT)` queries consume extra memory at scale because the engine must track unique keys per group.
 
 ```python
 run_query("""
@@ -184,7 +184,7 @@ Marketing     | 2               | 1               | 1
 ---
 
 ### 13.2 Safe Division with `NULLIF` (Prevent Divide-by-Zero)
-Safely calculating averages or ratios without runtime crashes when the denominator is zero.
+Ratios like budget-per-employee crash the query (or return errors depending on engine) whenever a group has zero staff. `NULLIF(total_staff, 0)` turns `0` into `NULL`, and dividing any number by `NULL` safely returns `NULL` instead of failing the pipeline. Wrap the result with `COALESCE(..., 0)` if downstream dashboards expect zero rather than blank.
 
 ```python
 run_query("""
@@ -221,7 +221,7 @@ Executive     | 150000.0 | 0           | None
 ---
 
 ### 13.3 Deduplication & 'Latest Record per Entity' Pattern
-Using `ROW_NUMBER() OVER (PARTITION BY entity ORDER BY timestamp DESC)` in a CTE to isolate the latest state.
+Audit logs and CDC feeds store multiple historical rows per entity, so you often need just the newest snapshot. Partitioning by `emp_id` and ordering by `changed_at DESC, log_id DESC` assigns `recency_rank = 1` to the latest row, breaking same-second timestamp ties deterministically with `log_id`. Filtering `WHERE recency_rank = 1` outside the CTE returns one current row per employee.
 
 ```python
 run_query("""
@@ -259,7 +259,7 @@ emp_id | latest_salary | last_updated
 ---
 
 ### 13.4 Rolling / Moving Window Frames (`ROWS BETWEEN ...`)
-Calculating rolling window aggregates across ordered observations without self-joins.
+Moving averages smooth noisy time-series metrics without writing expensive self-joins on date offsets. `ROWS BETWEEN 1 PRECEDING AND CURRENT ROW` creates a 2-row sliding window that averages the current employee with the immediately prior hire. For the very first row, only one row exists in the window, so the average equals that single value rather than dividing by two.
 
 ```python
 run_query("""
@@ -294,7 +294,7 @@ Evan Wright     | 2023-02-01 | 6000.0  | 6250.0
 ---
 
 ### 13.5 Modern In-Memory Warehouse Queries with DuckDB
-Executing standard ANSI SQL directly against in-memory Pandas DataFrames without loading into a database.
+When data already lives in a Pandas DataFrame, loading it into a database just to run SQL adds needless boilerplate. DuckDB queries Pandas DataFrames directly by variable name in-process using vectorized execution, returning a clean DataFrame via `.df()`. Watch out for scope: DuckDB resolves the variable name from the caller's Python namespace, so it must exist before `duckdb.query(...)` runs.
 
 ```python
 import duckdb
@@ -336,7 +336,7 @@ Databricks                   2     2400     3480          1080
 ---
 
 ### 13.6 Direct SQL Querying on CSV Files via DuckDB
-Querying local CSV warehouse deliverables directly from disk with standard SQL filtering and joins.
+You can inspect and filter local CSV files with standard SQL before building an ETL table or writing Pandas parsing loops. DuckDB infers column types automatically and reads the file path directly inside the `FROM` clause. Because malformed headers or missing files raise runtime errors, validate file paths or wrap exploratory reads carefully in notebooks.
 
 ```python
 # Querying exported CSV warehouse table directly

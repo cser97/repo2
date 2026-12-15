@@ -8,7 +8,7 @@ patterns.
 
 ## 1. Database Setup & Query Runner
 ### 1.1 In-Memory SQLite Connection & Runner
-Creates an in-memory database and helper functions to run and format queries.
+You need a lightweight, zero-setup SQL sandbox to test schemas and queries without spinning up a server. `sqlite3.connect(":memory:")` runs everything in RAM and enables foreign-key checks explicitly because SQLite leaves them off by default. The `run_query` and `run_exec` helpers wrap cursor execution to print aligned ASCII tables or apply multi-statement DDL scripts cleanly.
 
 ```python
 import sqlite3
@@ -49,7 +49,7 @@ Relational engine initialized and ready.
 
 ## 2. Data Definition Language (DDL)
 ### 2.1 `CREATE TABLE` with Constraints
-Creating tables with `PRIMARY KEY`, `NOT NULL`, `UNIQUE`, and `CHECK` constraints.
+Constraints block bad data at the database layer before it pollutes downstream pipelines. `PRIMARY KEY` enforces unique, non-null row identity, `UNIQUE` prevents duplicate department names, and `CHECK (budget >= 0)` rejects negative numbers on every insert or update. Any write that violates a constraint fails immediately instead of silently storing corrupted rows.
 
 ```python
 run_exec("""
@@ -70,7 +70,7 @@ Table 'departments' created successfully.
 ---
 
 ### 2.2 `CREATE TABLE` with Foreign Keys & Generated Columns
-Foreign key references, default values, and computed columns (`GENERATED ALWAYS AS`).
+Foreign keys prevent orphan rows by requiring every employee's `dept_id` to exist in `departments`, while `DEFAULT` fills missing values automatically. The `GENERATED ALWAYS AS (salary * 12) STORED` column computes annual salary once at write time and persists it on disk so reads avoid repeating the math. Because SQLite only enforces foreign keys when `PRAGMA foreign_keys = ON` is active, skipping that pragma silently disables the check.
 
 ```python
 run_exec("""
@@ -95,7 +95,7 @@ Table 'employees' with generated column created.
 ---
 
 ### 2.3 `ALTER TABLE`
-Adding columns and modifying table structures.
+Use `ALTER TABLE` to evolve a live table's schema without dropping data or recreating dependent objects. Adding a column with a `DEFAULT` backfills that value for existing rows when queried and applies it automatically to future inserts. SQLite's `ALTER TABLE` is intentionally minimal, so major changes like modifying constraints still require a table rebuild.
 
 ```python
 run_exec("""
@@ -202,7 +202,7 @@ idx_emp_covering             | employees | CREATE INDEX idx_emp_covering ON empl
 
 ## 3. Data Manipulation Language (DML) & Upsert
 ### 3.1 `INSERT INTO` (Multiple Rows)
-Populating departments and employees with sample data.
+Batching rows into a single multi-row `INSERT INTO ... VALUES (...), (...)` statement cuts round-trip and transaction overhead compared to one-by-one inserts. Parent rows in `departments` must be inserted before child rows in `employees` to satisfy the foreign-key constraint. Auto-increment `emp_id` and generated `salary_annual` columns are omitted because the engine populates them automatically.
 
 ```python
 run_exec("""
@@ -232,7 +232,7 @@ Sample rows inserted.
 ---
 
 ### 3.2 `UPDATE` Statement
-Modifying existing rows with a conditional `WHERE` filter.
+`UPDATE` modifies existing rows in place, such as applying a targeted raise to one department. Always pair it with a selective `WHERE` clause; omitting `WHERE` silently overwrites every row in the table. Here, updating `salary` also automatically recomputes the stored `salary_annual` generated column.
 
 ```python
 run_exec("""
@@ -251,7 +251,7 @@ Employees updated.
 ---
 
 ### 3.3 `DELETE` Statement
-Removing specific rows matching a condition.
+`DELETE` permanently removes rows matching the `WHERE` condition, such as cleaning up a temporary contractor record. Filtering on a unique column like `email` ensures you remove only the intended row rather than wiping the table. Watch out for foreign-key references: deleting a parent row fails unless child rows are removed first or `ON DELETE CASCADE` is configured.
 
 ```python
 run_exec("""
@@ -269,7 +269,7 @@ Temporary contractor deleted.
 ---
 
 ### 3.4 Upsert (`INSERT ... ON CONFLICT`)
-Inserting a row or updating on primary key/unique collision.
+Data pipelines often re-run batches and need to insert new records while updating existing ones without crashing on duplicate keys. `ON CONFLICT(dept_id) DO UPDATE` catches the key collision atomically and swaps in the incoming value using the `excluded` pseudo-row. That avoids race conditions and extra round trips compared to checking existence before inserting.
 
 ```python
 run_exec("""

@@ -6,6 +6,8 @@
 
 ## 1. Database CI/CD (`.sqlproj`, `.dacpac`, `SqlPackage` & Post-Deploy `MERGE`)
 
+Treat database schemas like application code by compiling an SDK-style `.sqlproj` into a portable `.dacpac` artifact instead of running manual scripts on production. `SqlPackage /Action:DeployReport` previews schema diffs safely before `/Action:Publish` applies changes using passwordless Entra ID auth. Pair schema deployment with an idempotent post-deploy `MERGE` script so lookup tables stay synced on every release without duplicating rows.
+
 ```bash
 # 1. Build the SDK-style SQL project into a .dacpac
 dotnet build MyDatabase.sqlproj -c Release
@@ -35,6 +37,8 @@ WHEN NOT MATCHED THEN INSERT (Code, Name) VALUES (Source.Code, Source.Name);
 
 ## 2. Change Tracking & Change Data Capture (CDC)
 
+Use these built-in features to feed incremental pipelines or event triggers without expensive full-table polling. Lightweight Change Tracking records *which* primary keys changed since a version number (ideal for Azure Functions SQL triggers), whereas CDC captures full before-and-after column values for auditing and warehouse history. Enable Change Tracking only when you do not need every intermediate column value between syncs.
+
 ```sql
 -- 1. Enable lightweight Change Tracking (Used by Azure Functions SQL Triggers)
 ALTER DATABASE SalesDB SET CHANGE_TRACKING = ON (CHANGE_RETENTION = 2 DAYS, AUTO_CLEANUP = ON);
@@ -55,6 +59,8 @@ EXEC sys.sp_cdc_enable_table
 ---
 
 ## 3. External Embedding Models & Native `VECTOR` Column
+
+Registering an Azure OpenAI embedding endpoint as a native `EXTERNAL MODEL` lets T-SQL generate and store vector embeddings inside the database using Managed Identity—no API keys or middle-tier glue scripts required. Storing results in a `VECTOR(1536)` column unlocks native distance math (or use `FLOAT16` to cut storage roughly in half). Pre-computing product embeddings on write avoids calling the external API for every row during live user searches.
 
 ```sql
 -- 1. Create a Master Key in the database (one-time setup)
@@ -98,6 +104,8 @@ SET @SearchVector = AI_GENERATE_EMBEDDINGS(N'kitchen remodel ideas' USE MODEL My
 ---
 
 ## 4. Vector Search (`VECTOR_DISTANCE`, `DISKANN`, `VECTOR_SEARCH`) & Hybrid Search (RRF)
+
+Use exact `VECTOR_DISTANCE` when querying a small or tightly pre-filtered subset where 100% recall matters, and switch to a `DISKANN` index with `VECTOR_SEARCH` for millisecond approximate nearest-neighbor search over millions of rows. Because vector search captures meaning while full-text search nails exact part numbers or keywords, the second block merges both ranked lists via Reciprocal Rank Fusion (`1 / (60 + rank)`) in one `FULL OUTER JOIN`.
 
 ```sql
 DECLARE @QueryVector VECTOR(1536) = AI_GENERATE_EMBEDDINGS(N'waterproof hiking boots' USE MODEL MyEmbeddingModel);
@@ -175,6 +183,8 @@ ORDER BY RRF_Score DESC;
 
 ## 5. RAG in T-SQL (`AI_GENERATE_CHUNKS` + `sp_invoke_external_rest_endpoint`)
 
+Long documents lose retrieval precision when embedded as one giant blob, so `AI_GENERATE_CHUNKS` splits text into fixed-size chunks with overlap before embedding each slice into `dbo.DocumentChunks`. At query time, the second script retrieves the top 5 nearest chunks, packs them into a grounded JSON prompt instructing the model to cite only provided context, and calls Azure OpenAI via `sp_invoke_external_rest_endpoint`—keeping the full RAG loop inside T-SQL.
+
 ```sql
 -- Split long policy documents into 1,000-character chunks with 15% overlap, then embed them
 INSERT INTO dbo.DocumentChunks (DocID, ChunkIndex, ChunkText, ChunkVector)
@@ -242,6 +252,8 @@ ELSE
 ---
 
 ## 6. Data API Builder (DAB) CLI & `dab-config.json`
+
+Data API Builder turns SQL tables and views into production REST, GraphQL, and MCP endpoints from one declarative config file, eliminating custom boilerplate CRUD APIs. Use the CLI to initialize the connection via an environment variable, expose tables with role-based permissions, and always supply `--source.key-fields` when exposing views because views have no primary key. The JSON snippet below adds row-level filtering (`@item.CustomerId eq @claims.sub`) and field exclusions per role.
 
 ```bash
 # 1. Initialize dab-config.json (reads connection string from environment variable)

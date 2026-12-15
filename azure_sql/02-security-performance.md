@@ -6,6 +6,8 @@
 
 ## 1. Dynamic Data Masking (DDM) & Row-Level Security (RLS)
 
+Use DDM to hide sensitive fields like emails from unauthorized viewers at query time without changing application code, granting `UNMASK` only to privileged roles. Use RLS to enforce tenant isolation automatically at the database layer: the `SCHEMABINDING` filter function reads `SESSION_CONTEXT('TenantID')`, and the `SECURITY POLICY` silently appends that filter to every query against `dbo.Orders`. Remember that DDM does not block inference attacks—treat it as obfuscation, not encryption.
+
 ```sql
 -- 1. Dynamic Data Masking (Hide full email from support agents; Finance sees real data)
 ALTER TABLE dbo.Customers
@@ -33,6 +35,8 @@ WITH (STATE = ON);
 
 ## 2. Least Privilege Permissions & Managed Identity
 
+Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak. For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts. Both patterns centralize access control in Entra ID and database roles.
+
 ```sql
 -- 1. Least Privilege: App can run a stored procedure, but cannot touch the underlying table
 GRANT EXECUTE ON dbo.usp_PlaceOrder TO WebAppRole;
@@ -46,6 +50,8 @@ WITH IDENTITY = 'Managed Identity';
 ---
 
 ## 3. Diagnostics: DMVs, Query Store & Implicit Conversion Fix
+
+When production slows down, combine `sys.dm_exec_requests` (live snapshot of running sessions, waits, and blockers) with Query Store (`sp_query_store_force_plan`) to lock in a proven execution plan without redeploying code. Always match query literal types to the column's actual data type—passing an `NVARCHAR` literal (`N'...'`) against an indexed `VARCHAR` column triggers `CONVERT_IMPLICIT`, turning a fast Index Seek into a full table scan.
 
 ```sql
 -- 1. Live Radar (DMV): Find active queries and see who is blocking whom right now
@@ -74,6 +80,8 @@ SELECT CustomerID, FullName FROM dbo.Customers WHERE CustomerCode = 'CUST100';
 
 ## 4. Parameter Sniffing Query Hints
 
+SQL Server caches a stored procedure's plan based on the first parameter value it sees; if a tiny tenant compiles the plan first, a huge tenant can get stuck with a terrible plan. `OPTION (RECOMPILE)` builds a fresh plan per call (great for rare, heavy reports, but adds CPU cost on hot OLTP queries). `OPTION (OPTIMIZE FOR UNKNOWN)` uses average table distribution statistics instead of sniffing one extreme value.
+
 ```sql
 -- Option A: Force a fresh plan every time (best for infrequent, heavy reporting queries)
 SELECT OrderID, TotalAmount
@@ -91,6 +99,8 @@ OPTION (OPTIMIZE FOR UNKNOWN);
 ---
 
 ## 5. Deadlock Prevention (Consistent Table Order)
+
+A deadlock (Error 1205) happens when Session 1 locks `Orders` and waits for `Inventory` while Session 2 locks `Inventory` and waits for `Orders`, forcing SQL Server to kill one transaction. Requiring every procedure to modify tables in the exact same sequence (`Orders` then `Inventory`) breaks the circular wait so one transaction finishes cleanly and the next proceeds. Keep transactions short to minimize lock-hold windows as well.
 
 ```sql
 -- Preventing Deadlocks: Always touch tables in the same consistent order (Orders -> Inventory)
@@ -111,6 +121,8 @@ COMMIT TRANSACTION;
 
 ## 6. Rowstore vs. Columnstore Indexes
 
+Pick your index format to match the workload shape: rowstore B-Tree indexes with `INCLUDE` covering columns deliver fast point lookups for OLTP apps, whereas a Clustered Columnstore Index compresses data by column for high-speed analytical scans and aggregations. When a single table must serve both real-time transactions and live dashboards, add a Nonclustered Columnstore Index on top of the rowstore table.
+
 ```sql
 -- 1. Rowstore Index: Best for fast single-row transactional lookups (OLTP)
 CREATE NONCLUSTERED INDEX IX_Orders_CustomerID
@@ -129,6 +141,8 @@ ON dbo.Orders (OrderDate, Region, TotalAmount);
 ---
 
 ## 7. Table Partitioning & Partition Switching
+
+Large time-series tables slow down when queries scan years of history or deletes log millions of rows. A partition function (`RANGE RIGHT`) and scheme split the table by date so range filters perform partition elimination and read only the needed month. `ALTER TABLE ... SWITCH PARTITION` archives an old partition instantly as a metadata-only operation—provided the archive table matches schema, indexes, and filegroup exactly.
 
 ```sql
 -- 1. Create a Partition Function (Defines the boundary dates)

@@ -272,6 +272,8 @@ embedded_df.select("id", "doc_embedding").show(truncate=False)
 
 ### 2.4. End-to-End Spark ML Feature Pipeline Construction
 
+Running cleaning, tokenization, hashing, and IDF as separate ad-hoc steps makes it easy for train and inference code to drift out of sync. Wrapping every stage into a single `pyspark.ml.Pipeline` lets you fit all estimators once, persist the pipeline model atomically, and reproduce identical feature vectors on new Delta batches. The final `.write.format("delta")` step materializes the transformed features directly into a Gold table ready for downstream ML or analytics.
+
 #### Production PySpark Syntax
 ```python
 from pyspark.ml import Pipeline
@@ -324,6 +326,8 @@ record strings directly into PyTorch/Transformers running on worker GPUs or CPUs
 ---
 
 ### 3.2. High-Throughput Sentiment Analysis with DistilBERT
+
+Invoking a Hugging Face transformer one row at a time destroys cluster throughput because of Python serialization and repeated GPU kernel launches. Using `@pandas_udf` with a `StructType` schema sends Arrow batches of rows into the worker at once, letting DistilBERT score `batch_size=64` texts per pass and return typed `label` and `score` columns. Note that initializing `pipeline(...)` inside the function reloads weights on every batch; for huge tables, use an iterator-of-Series `pandas_udf` so the model loads only once per worker process.
 
 #### Production PySpark Syntax
 ```python

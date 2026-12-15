@@ -609,8 +609,7 @@ df_jdbc_parallel = (spark.read
 ### 15.1. Dynamic Partition Overwrite Ingestion Pattern
 
 #### Mechanics
-Replaces strictly the partition directories present in the incoming micro-batch, preserving all 
-other historical partition folders.
+By default Spark uses `static` partition overwrite mode, which can wipe out existing partitions that are absent from the current batch. Setting `partitionOverwriteMode` to `dynamic` ensures only the partition directories present in the incoming DataFrame are replaced, leaving all historical dates untouched.
 
 #### Production PySpark Implementation
 ```python

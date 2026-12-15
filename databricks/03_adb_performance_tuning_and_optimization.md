@@ -453,6 +453,8 @@ df_sliding = (df_events
 
 ### 10.4. Azure Event Hubs / Kafka Streaming Ingestion Pattern
 
+Azure Event Hubs exposes a Kafka-compatible endpoint, letting Structured Streaming consume real-time event payloads with the built-in `kafka` source. It authenticates via `SASL_SSL` with a connection string, casts the binary Kafka `value` column to a string before parsing with `from_json`, and uses `maxOffsetsPerTrigger` to cap batch sizes so sudden traffic spikes do not overwhelm executors.
+
 #### Production Event Hubs / Kafka Streaming Consumer
 ```python
 import json

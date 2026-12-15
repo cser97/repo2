@@ -38,8 +38,7 @@ metadata-driven ADF ingestion framework.
 ### 1. SparkSession & ADLS Gen2 OAuth Ingestion
 
 #### Storage Authentication Mechanics
-Connecting Azure Databricks to Azure Data Lake Storage Gen2 (ADLS Gen2) via OAuth 2.0 Azure 
-Active Directory (Azure AD / Entra ID) Service Principal tokens eliminates insecure account keys.
+Connecting Azure Databricks to ADLS Gen2 via OAuth 2.0 Service Principal tokens eliminates fragile, long-lived storage account keys. The snippet pulls credentials from an Azure Key Vault–backed secret scope and injects them into the Hadoop ABFS driver via `spark.conf.set` so subsequent `abfss://` reads authenticate transparently.
 
 #### Production PySpark Syntax
 ```python
@@ -74,6 +73,7 @@ df_raw = spark.read.parquet(adls_path)
 ### 2. Databricks Utilities (dbutils) Reference
 
 #### Production File System, Parameter & Secret APIs
+`dbutils` is the Databricks utility bridge for interacting with distributed storage, notebook parameters, and Key Vault secrets from Python. Use `dbutils.fs` instead of local `os` calls for cloud storage paths, extract ADF-injected parameters via `dbutils.widgets.get()`, and read credentials with `dbutils.secrets.get()` so values stay automatically redacted in logs.
 ```python
 # 1. File System Operations (dbutils.fs)
 dbutils.fs.mkdirs("/tmp/pipeline_staging/")
@@ -136,6 +136,7 @@ spark.sql("DESCRIBE DETAIL catalog_prod.silver.external_sample").show(truncate=F
 ### 4. Reading Multi-Format Data (CSV, JSON, Delta)
 
 #### Batch Ingestion Across Formats
+Reading raw landing files cleanly depends on picking the right format options upfront. Always pass an explicit `StructType` schema for production CSVs to avoid an extra `inferSchema` scan, set `multiLine=true` only for pretty-printed JSON (which is not splittable across executors), and prefer `spark.table()` when reading Unity Catalog Delta tables.
 ```python
 from pyspark.sql.types import StructType, StructField, IntegerType, StringType, DoubleType, DateType
 
@@ -170,6 +171,7 @@ df_delta_table = spark.table("catalog_prod.silver.orders")
 ### 5. Schema Definition & Column Transformations
 
 #### High-Yield PySpark Column Transformations
+Silver-layer cleansing standardizes types, handles nulls, derives business tiers, and removes duplicate keys in a single chained DataFrame pipeline. Chaining native `pyspark.sql.functions` keeps execution inside the Catalyst/Photon engine instead of incurring slow Python UDF serialization overhead.
 ```python
 from pyspark.sql.functions import col, lit, when, to_date, upper, coalesce
 
@@ -194,6 +196,7 @@ df_clean = (df_customers
 ### 6. Handling Complex Data Types (Arrays, Structs, Maps)
 
 #### Manipulating Semi-Structured Payloads
+Modern ingestion pipelines routinely land arrays, nested structs, JSON strings, and dynamic maps that must be flattened for SQL BI tools. `explode_outer()` preserves parent rows with null/empty arrays, dot notation pulls struct fields without multiplying rows, `from_json()` parses JSON strings in one vectorized pass, and `collect_set()` rolls rows back up into unique arrays.
 ```python
 from pyspark.sql.functions import col, explode_outer, posexplode, from_json, collect_set, map_keys
 from pyspark.sql.types import StructType, StructField, StringType, DoubleType, MapType
@@ -232,6 +235,7 @@ df_aggregated = df_sales.groupBy("customer_id").agg(collect_set("category").alia
 ### 7. Performance Tuning, Broadcast Joins & Windowing
 
 #### Query Optimization & Execution Sizing
+Most slow Spark jobs trace back to unnecessary shuffles, duplicate keys, or poorly sized partitions. Use `broadcast()` to join small dimension tables without shuffling, apply `row_number()` over a window for deterministic deduplication, and use `repartition()` to rebalance skewed data vs. `coalesce()` to shrink output file counts with no shuffle.
 ```python
 from pyspark.sql.functions import col, broadcast, row_number, sum as spark_sum
 from pyspark.sql.window import Window
@@ -259,6 +263,7 @@ df_compact = df_latest_orders.coalesce(4)
 ### 8. Delta Lake Write Patterns & Upserts (SCD-1)
 
 #### Schema Evolution & Atomic MERGE
+Delta Lake enforces schemas by default and aborts writes when unexpected columns arrive. Setting `mergeSchema=true` safely adds new columns on append (old rows receive `NULL`), while `DeltaTable.merge()` performs an atomic SCD Type 1 upsert matching on primary key without duplicating rows on retry.
 ```python
 from delta.tables import DeltaTable
 
@@ -292,6 +297,7 @@ incoming_updates = spark.table("staging_order_updates")
 ### 9. Handling Corrupt Records & Quarantine Routing
 
 #### Defensive PERMISSIVE Ingestion Architecture
+A single truncated JSON line should not kill an entire nightly ingestion batch. Setting `mode=PERMISSIVE` with `columnNameOfCorruptRecord="_corrupt_record"` keeps valid rows flowing while capturing raw malformed lines so you can route them cleanly to a quarantine Delta table for alerts and debugging.
 ```python
 from pyspark.sql.types import StructType, StructField, IntegerType, StringType, DoubleType
 
@@ -327,6 +333,7 @@ df_quarantine = df_payloads.filter(col("_corrupt_record").isNotNull())
 ### 10. Structured Streaming & Ingestion Engines
 
 #### Auto Loader & Event Hubs Incremental Streaming
+Auto Loader (`cloudFiles`) turns cloud object storage drops into an incremental stream without manual filename tracking or full directory rescans. Pairing it with `trigger(availableNow=True)` drains all pending files in micro-batches and stops compute afterward, giving you exactly-once streaming guarantees at scheduled-batch cost.
 ```python
 # 1. Auto Loader (cloudFiles): Incremental file discovery with checkpoint state
 df_stream = (spark.readStream
@@ -351,6 +358,7 @@ query.awaitTermination()
 ### 11. Enterprise Metadata-Driven Ingestion Framework
 
 #### Single Parameterized Notebook Architecture (ADF JSON Widgets)
+Rather than maintaining hundreds of near-identical ingestion notebooks, enterprise teams pass a single JSON config string from Azure Data Factory into one generic notebook widget. The notebook parses `flow_type` and `upsert_key` dynamically to decide between overwrite, table initialization, or atomic `MERGE`, then returns a JSON summary via `dbutils.notebook.exit()`.
 ```python
 import json
 from delta.tables import DeltaTable
@@ -400,6 +408,7 @@ dbutils.notebook.exit(json.dumps(summary))
 ### 12. Catalyst Execution Diagnostics & Cleanup
 
 #### Analyzing DAG Execution Plans & Runtime Switches
+Before scaling up cluster size for a slow query, inspect its physical plan with `explain("formatted")` to see where time is actually spent. Look for `PushedFilters` and `PartitionFilters` to confirm storage pruning worked, watch for `Exchange` nodes that indicate expensive shuffles, and reset session configs/widgets at the end of shared notebook runs.
 ```python
 # Analyze execution plan, partition filters, and pushed predicates
 df_query = (spark.table("catalog_prod.silver.orders")

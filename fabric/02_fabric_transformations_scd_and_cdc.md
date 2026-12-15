@@ -11,6 +11,7 @@ Change Data Feed (CDF).
 ## 1. Advanced SQL Transformations & Windowing
 
 ### 1.1 CTE Aggregations & Metrics Calculation
+Use a Common Table Expression (CTE) to break multi-step aggregations and filters into readable, named building blocks instead of nested subqueries. Here, `MonthlyMetrics` rolls up revenue per store and month first, and the outer query filters for stores crossing the `100000` threshold. CTEs are logical expressions optimized together by Spark, so they improve readability without persisting an intermediate table.
 
 ```sql
 # %sql
@@ -31,8 +32,7 @@ print("CTE aggregation query defined.")
 ---
 
 ### 1.2 Windowed Deduplication (Selecting Latest Record per Entity)
-Deduplicates ingestion batches by partitioning by business key and selecting `rn = 1` ordered by
-`_load_timestamp DESC`.
+Use windowed deduplication when ingestion retries, overlapping schedules, or CDC feeds leave duplicate rows for the same business key. `ROW_NUMBER()` partitions by `transaction_id` and orders by `_load_timestamp DESC` so the newest record gets `rn = 1`, which the outer query keeps. If two rows can share the exact same timestamp, add a secondary deterministic sort column so the winning row is never arbitrary.
 
 ```sql
 # %sql
@@ -49,7 +49,7 @@ print("Windowed deduplication query defined.")
 ---
 
 ### 1.3 Data Quality Dead-Letter Quarantining (Pure SQL Split)
-Routes malformed records to an invalid quarantine table without breaking the pipeline run.
+Use a dead-letter quarantine table to capture failing records for inspection without halting the rest of the pipeline. The `CASE` expression stamps each bad row with an explicit `_quarantine_reason` and timestamp while filtering only rows that violate business rules (`NULL` keys or non-positive amounts). Pair this with a complementary clean-table filter so valid and invalid rows never silently mix.
 
 ```sql
 # %sql
@@ -75,7 +75,7 @@ print("Quarantine dead-letter query defined.")
 ## 2. Atomic Upserts (`MERGE INTO`) & CDC Reconciliation
 
 ### 2.1 Atomic SCD Type 1 Upsert Syntax
-Updates existing records in place and inserts new arrivals atomically.
+Use an SCD Type 1 `MERGE INTO` when you only care about the latest state of each record and do not need historical versions. Delta executes the match, update, and insert as a single ACID transaction so readers never see a half-updated table. Make sure the source batch is deduplicated on `key1` first, because Delta fails the `MERGE` if multiple source rows match the same target row.
 
 ```sql
 # %sql
@@ -142,8 +142,7 @@ print("SCD Type 2 two-step pattern defined.")
 ---
 
 ### 2.3 CDC Stream MERGE Reconciliation (Handling DELETE, UPDATE, INSERT)
-Reconciles database CDC log streams containing operation codes (`delete`, `update_postimage`, `insert`) into a
-synchronized Delta Lake replica.
+Use this pattern to apply row-level change logs (`insert`, `update_postimage`, `delete`) from a source database into a synchronized Delta replica. `WHEN MATCHED` deletes or updates existing rows based on `cdc_op`, while `WHEN NOT MATCHED` inserts new records and ignores orphan deletes. Always deduplicate the staging batch to the latest event per key before merging so a single key with multiple operations does not fail the job.
 
 ```sql
 # %sql
@@ -165,7 +164,7 @@ print("CDC Stream MERGE statement ready.")
 ---
 
 ### 2.4 Query Native Delta Change Data Feed (CDF)
-Retrieves exact row-level changes (pre-image, post-image, inserts, deletes) between table commit versions.
+Use `table_changes()` when downstream Silver/Gold jobs need only the rows added, modified, or deleted since their last run instead of rescanning the full table. Passing a starting commit version (`1`) returns each changed row alongside metadata columns like `_change_type` (insert, delete, pre-image, post-image). CDF only records history from the moment `'delta.enableChangeDataFeed' = 'true'` is enabled on the table, not retroactively.
 
 ```sql
 # %sql
@@ -178,7 +177,7 @@ print("Delta Change Data Feed query syntax ready.")
 ---
 
 ### 2.5 Dynamic Schema Evolution Across Evolving DataFrames
-Merges DataFrames with differing column structures without schemas colliding.
+Use `unionByName` when stacking monthly or source-specific DataFrames whose schemas have drifted over time. Unlike positional `union()`, it aligns columns by name and `allowMissingColumns=True` fills any absent columns with `NULL` instead of failing or swapping values between columns. Always inspect the combined schema afterward to catch unintended typos that create duplicate near-identical columns.
 
 ```python
 def union_evolving_dataframes(df_jan, df_feb):

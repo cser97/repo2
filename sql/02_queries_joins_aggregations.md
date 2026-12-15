@@ -7,7 +7,7 @@ A complete reference for data querying, filtering, math/date functions, multi-ta
 grouping semantics.
 
 ## 1. Database Setup & Query Engine
-Initialize the in-memory SQLite relational engine with formatting helpers:
+This sets up a standalone in-memory SQLite engine so every query in this guide runs independently in RAM. Enabling `PRAGMA foreign_keys = ON` enforces referential integrity, while `run_query` and `run_exec` print aligned tabular results or run multi-statement scripts.
 
 ```python
 import sqlite3
@@ -89,7 +89,7 @@ print("Baseline relational schema and seed records ready.")
 
 ## 4. Data Query Language (DQL) - Basic Select & Filtering
 ### 4.1 Basic `SELECT`, Aliases & `DISTINCT`
-Projecting specific columns, renaming with `AS`, and finding unique values.
+Use `SELECT` to project only the columns you need instead of `SELECT *`, and `AS` to give columns clearer names for downstream reports. Adding `DISTINCT` deduplicates the entire projected row combination, returning each unique `(department_code, status)` pair once. On large tables, `DISTINCT` triggers a sort or hash pass, so avoid it when rows are already unique.
 
 ```python
 run_query("""
@@ -114,7 +114,7 @@ department_code | status
 ---
 
 ### 4.2 Filtering with `WHERE`, `BETWEEN` & `IN`
-Filtering records by ranges and set membership.
+`WHERE` trims rows early before sorting or aggregation, keeping queries fast and results focused. `BETWEEN` checks an inclusive range (both endpoints count), and `IN` matches against a discrete list without stacking `OR` clauses. Always test boundary values carefully with `BETWEEN` on timestamps so you do not accidentally include midnight of the next day.
 
 ```python
 run_query("""
@@ -140,7 +140,7 @@ emp_id | name          | salary  | hire_date
 ---
 
 ### 4.3 Pattern Matching (`LIKE` & `%`)
-Filtering strings by patterns using wildcard `%` (any characters) and `_` (single character).
+Use `LIKE` when you need substring or prefix matching rather than exact equality. The `%` wildcard matches zero or more characters and `_` matches exactly one character. Prefix patterns like `'A%'` can use a B-Tree index, whereas leading wildcards like `'%tech.com'` force a full table scan.
 
 ```python
 run_query("""
@@ -167,7 +167,7 @@ Fiona Gallagher | fiona@tech.com
 ---
 
 ### 4.4 Handling Nulls (`IS NULL`, `COALESCE`)
-Testing for NULL and substituting fallback values.
+Missing values in SQL are `NULL`, which represents "unknown" rather than an empty string, so `= NULL` never matches—you must use `IS NULL` or `IS NOT NULL`. `COALESCE` returns its first non-null argument, giving you a clean fallback value for reporting and string concatenation. Without `COALESCE`, a single `NULL` in an expression can turn the entire result into `NULL`.
 
 ```python
 run_query("""
@@ -196,7 +196,7 @@ Fiona Gallagher | fiona@tech.com
 ---
 
 ### 4.5 Sorting & Pagination (`ORDER BY`, `LIMIT`, `OFFSET`)
-Ordering results ascending/descending and paginating records.
+`ORDER BY` sorts rows deterministically—adding a secondary key like `hire_date ASC` breaks ties cleanly when salaries match. `LIMIT` caps the returned rows while `OFFSET` skips earlier rows for page-by-page results. Large `OFFSET` values get slow because the engine still scans and discards skipped rows, so prefer keyset pagination in production APIs.
 
 ```python
 run_query("""
@@ -222,7 +222,7 @@ Alice Smith   | 9500.0  | 2021-03-15
 
 ## 5. Operators, String, Math & Date Functions
 ### 5.1 String Functions & Concatenation (`||`)
-Manipulating text columns with `UPPER`, `SUBSTR`, `LENGTH`, and `||`.
+String helpers clean and format text directly inside SQL so apps and BI tools do not have to post-process every row. `UPPER` normalizes casing, `LENGTH` counts characters, and `||` concatenates fields (in SQLite/Postgres; SQL Server uses `+` or `CONCAT`). If any operand in `||` is `NULL`, the whole concatenated string becomes `NULL` unless wrapped with `COALESCE`.
 
 ```python
 run_query("""
@@ -250,7 +250,7 @@ Charlie Brown | CHARLIE BROWN | 13         | Charlie Brown <charlie@tech.com>
 ---
 
 ### 5.2 Math Functions & Expressions
-Performing arithmetic and rounding numbers.
+Use inline arithmetic and `ROUND` to compute derived metrics like thousands or bonus-adjusted pay in a single query pass. Dividing by `1000.0` (a float literal) rather than `1000` avoids silent integer truncation in SQLite and several other engines. Keeping rounding at the final display step prevents cumulative rounding drift.
 
 ```python
 run_query("""
@@ -278,7 +278,7 @@ Charlie Brown | 11025.0 | 11.0     | 12127.5
 ---
 
 ### 5.3 Date & Time Functions
-Calculating current dates, extracting years with `strftime`, and calculating tenure.
+Date expressions let you extract parts like hire year and calculate tenure directly from stored ISO date strings. SQLite lacks a native `DATE` type and uses `strftime('%Y', ...)` to extract formatted pieces as text, so you must `CAST` them to `INT` before subtracting. Subtracting years alone ignores month and day, so use full date deltas when exact anniversary tenure matters.
 
 ```python
 run_query("""
@@ -306,7 +306,7 @@ Charlie Brown | 2020-01-10 | 2020      | 6
 ---
 
 ### 5.4 Conditional Expressions (`CASE WHEN`)
-Branching logic inside SQL statements.
+`CASE WHEN` lets you bucket numeric values into labels or apply row-level if/else rules inside SQL. The engine evaluates `WHEN` branches strictly from top to bottom and stops at the first match, so order thresholds from highest to lowest. Always include an `ELSE` branch unless you intentionally want unmatched rows to return `NULL`.
 
 ```python
 run_query("""
@@ -340,7 +340,7 @@ Fiona Gallagher | 6500.0  | Tier 3 (Associate)
 
 ## 6. Aggregate Functions & Grouping
 ### 6.1 Basic Aggregates
-Calculating `COUNT`, `SUM`, `AVG`, `MIN`, and `MAX` across the entire table.
+Aggregate functions collapse many rows into single summary metrics like headcount, payroll, and salary spread. `COUNT(*)` counts every row including those with nulls, whereas `COUNT(col)` and `AVG(col)` skip `NULL` values. When no `GROUP BY` is present, the entire table acts as one group and returns a single summary row.
 
 ```python
 run_query("""
@@ -366,7 +366,7 @@ total_employees | min_salary | max_salary | avg_salary | total_payroll
 ---
 
 ### 6.2 `GROUP BY` Clause
-Grouping rows by department to compute group-level metrics.
+`GROUP BY` splits rows into buckets sharing the same key so aggregates calculate per department instead of company-wide. Every non-aggregated column in `SELECT` should appear in `GROUP BY` to avoid ambiguous row picks (strictly enforced in Postgres/SQL Server, relaxed in SQLite). Empty departments with no matching rows in `employees` will not appear unless you start from `departments` with a `LEFT JOIN`.
 
 ```python
 run_query("""
@@ -394,7 +394,7 @@ dept_id | employee_count | avg_dept_salary | dept_payroll
 ---
 
 ### 6.3 `HAVING` vs `WHERE` Clause
-`WHERE` filters individual rows before grouping; `HAVING` filters aggregated groups.
+`WHERE` filters raw rows *before* grouping, while `HAVING` filters the finished groups *after* aggregation. Use `WHERE` for row-level predicates like `status = 'Active'` so the engine processes fewer rows up front, and save `HAVING` for aggregate checks like `COUNT(*) >= 2`. Putting an aggregate function inside `WHERE` raises a syntax error because groups do not exist yet.
 
 ```python
 run_query("""
@@ -423,7 +423,7 @@ dept_id | employee_count | avg_salary
 
 ## 7. Joins & Set Operations
 ### 7.1 `INNER JOIN`
-Combining rows from two tables where keys match.
+`INNER JOIN` pairs rows across normalized tables when their join keys match, letting you attach readable names like `dept_name` to employee records. Any employee without a valid `dept_id` or department without employees is dropped from the result. If the join key is not unique on the right side, rows multiply unexpectedly (fan-out), so always verify key cardinality.
 
 ```python
 run_query("""
@@ -453,7 +453,7 @@ Fiona Gallagher | Marketing     | 6500.0
 ---
 
 ### 7.2 `LEFT OUTER JOIN`
-Preserving all rows from the left table even if no match exists in the right table.
+Use `LEFT JOIN` when you must keep every row from the left table—like listing all departments including `Executive`, which has zero staff. Unmatched rows from the left return `NULL` for all right-table columns. Watch out for filtering right-table columns in `WHERE`: checking `WHERE e.status = 'Active'` silently turns your `LEFT JOIN` back into an `INNER JOIN`.
 
 ```python
 run_query("""
@@ -485,7 +485,7 @@ Marketing     | 200000.0 | Fiona Gallagher
 ---
 
 ### 7.3 `CROSS JOIN`
-Cartesian product combining every row from table A with every row from table B.
+`CROSS JOIN` builds a Cartesian product by pairing every row in the first table with every row in the second—handy for scaffolding calendars, planning matrices, or combination grids. It takes no `ON` condition, so output size grows as `rows_A * rows_B`. On large tables, an accidental `CROSS JOIN` can blow up memory and query runtime quickly.
 
 ```python
 run_query("""
@@ -513,7 +513,7 @@ Executive     | Q2
 ---
 
 ### 7.4 Set Operations (`UNION`, `INTERSECT`, `EXCEPT`)
-Combining, intersecting, and subtracting result sets.
+Set operators combine or compare two `SELECT` outputs vertically—here `EXCEPT` finds departments that have zero employees without needing a `LEFT JOIN ... IS NULL`. Both queries must return the same number of columns with compatible types, and column names come from the first `SELECT`. `UNION`, `INTERSECT`, and `EXCEPT` deduplicate results automatically; use `UNION ALL` when you want duplicates kept and faster execution.
 
 ```python
 run_query("""

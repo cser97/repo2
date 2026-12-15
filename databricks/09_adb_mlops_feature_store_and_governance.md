@@ -175,6 +175,8 @@ decision made six months ago, data engineers must reconstruct the exact training
 
 ### 2.1 Delta Lake History Auditing
 
+Before reproducing an older ML training run, you need to know which exact Delta commit version existed at that time. `DeltaTable.history()` returns an audit table of commit versions, timestamps, operations, and row metrics so you can pinpoint the right snapshot before loading data.
+
 ```python
 from delta.tables import DeltaTable
 
@@ -186,6 +188,8 @@ history_df.select("version", "timestamp", "operation", "operationMetrics").show(
 ```
 
 ### 2.2 Deterministic Dataset Loading via Time Travel
+
+Training datasets drift as new rows arrive and old rows get corrected, which breaks experiment reproducibility. Passing `versionAsOf` or `timestampAsOf` reads an immutable historical snapshot of the Delta table as long as `VACUUM` has not purged those older Parquet files.
 
 ```python
 # Load exact dataset by version number
@@ -209,7 +213,7 @@ print(f"Row count at Version 4: {train_dataset_v4.count():,}")
 
 ### 2.3 MLflow Dataset Tracking (`mlflow.data.from_spark`)
 
-Log training datasets directly into MLflow experiments so every run tracks its input Delta table schema and version.
+Logging training datasets directly into MLflow links every model run to its exact input Delta table name, schema, and version number. That removes guesswork during audits and makes it trivial to trace why a retrained model changed behavior.
 
 ```python
 import mlflow
@@ -259,6 +263,8 @@ incidents). Data engineers generate synthetic edge cases to stress-test pipeline
 
 ### 3.1 Rule-Based Parameterized Event Synthesis
 
+Real security datasets are heavily skewed toward benign events, making it hard to stress-test pipelines or test alerting rules against rare attacks. This generator produces reproducible labeled telemetry with a tunable `anomaly_rate` and controlled IP/status distributions using a fixed NumPy seed.
+
 ```python
 import numpy as np
 import pandas as pd
@@ -293,6 +299,8 @@ synthetic_spark.write.mode("overwrite").saveAsTable("security_lake.testing.synth
 
 ### 3.2 LLM-Driven Incident Description Synthesis (Pydantic Output)
 
+Rule-based generators create realistic numbers, but text fields for SIEM or RAG testing still need believable log narratives. Pairing Gemini's `response_schema` with a Pydantic model forces the LLM to return strictly typed JSON objects that match your target table schema without regex cleanup.
+
 ```python
 from google import genai
 from google.genai import types
@@ -326,6 +334,8 @@ procedures (SOPs) or publish new zero-day advisories, the vector index must sync
 
 ### 4.1 Auto Loader Continuous Ingestion
 
+Manually tracking which PDFs or Markdown runbooks have already been indexed leads to missed updates and duplicate embeddings. Auto Loader (`cloudFiles`) with `binaryFile` format incrementally picks up only newly arrived or modified documents from ADLS Gen2 and captures raw bytes plus file metadata for downstream chunking.
+
 ```python
 # Ingest new PDF/Markdown security advisories incrementally from ADLS Gen2
 raw_docs_stream = (
@@ -349,6 +359,8 @@ processed_docs = (
 ```
 
 ### 4.2 Document Chunking & Delta Sync Vector Indexing
+
+Keeping a standalone vector database in sync with source documents usually requires fragile custom upsert scripts. A Databricks Delta Sync Vector Search index automatically watches your chunked Delta table, embeds new rows via `databricks-bge-large-en`, and updates the index whenever `index.sync()` runs or continuously.
 
 ```python
 from databricks.vector_search.client import VectorSearchClient
@@ -383,6 +395,8 @@ behind autoscaling REST endpoints supporting zero-downtime blue/green or canary 
 
 ### 5.1 MLflow Model Registry Alias Promotion
 
+Hardcoding numeric model versions in downstream apps forces code deployments every time you retrain. MLflow aliases like `champion` and `challenger` act as mutable pointers so you can test a new version safely and promote it instantly without touching client URLs or config.
+
 ```python
 import mlflow
 from mlflow import MlflowClient
@@ -403,6 +417,8 @@ client.set_registered_model_alias(name=model_name, alias="champion", version=mod
 ```
 
 ### 5.2 Real-Time Serving Endpoint Configuration (Traffic Splitting)
+
+Replacing a production model all at once risks breaking live scoring if the new version behaves unexpectedly. Defining multiple `served_entities` with a `traffic_config` splits live requests (e.g., 90% champion, 10% challenger) so you can validate latency and accuracy on real traffic before cutting over.
 
 ```python
 import requests
@@ -438,6 +454,8 @@ serving_config = {
 ```
 
 ### 5.3 Low-Latency Endpoint Invocation with Retry Logic
+
+Real-time callers hit Model Serving endpoints over HTTPS, where transient timeouts and HTTP `429` rate limits happen under burst load. Wrapping the POST request in a tight timeout with exponential backoff retries absorbs brief hiccups without stalling the caller indefinitely.
 
 ```python
 import requests
@@ -482,6 +500,8 @@ $$PSI = \sum \left( (Actual\% - Expected\%) 	imes \ln\left(rac{Actual\%}{Expect
 * $0.10 \le PSI \le 0.25$: Moderate drift; warning triggered, schedule retraining.
 * $PSI > 0.25$: Severe drift; automatic fallback to rule-based engine and immediate alert.
 
+This helper histograms baseline and live feature scores into identical bins and computes the symmetric divergence between them. Adding a tiny `eps` (`1e-4`) prevents division-by-zero and `log(0)` errors when a production bucket happens to be empty.
+
 ```python
 import numpy as np
 
@@ -507,6 +527,8 @@ if psi > 0.25:
 ```
 
 ### 6.2 Concept Drift Tracking via Ground Truth Reconciliation
+
+Feature drift shows that inputs changed, but only comparing predictions against verified outcomes tells you whether accuracy actually dropped. Joining past inference logs with delayed analyst-verified incidents lets you track a 7-day rolling accuracy window and spot model degradation early.
 
 ```python
 # Join historical model predictions with delayed incident confirmation from security analysts
@@ -540,6 +562,8 @@ must be recorded in an immutable ledger, and models must be protected against pr
 
 ### 7.1 Automated Model Card Metadata Standard
 
+Stakeholders and auditors need a concise summary of what a model does, what data trained it, and how it performed without digging through scattered notebooks. Storing a structured model card dictionary captures lineage (`delta_version`), evaluation metrics, and Responsible AI checks alongside the registered model artifact.
+
 ```python
 model_card = {
     "model_name": "enterprise-threat-classifier-v4",
@@ -568,6 +592,8 @@ model_card = {
 
 ### 7.2 AI Decision Audit Logger in Delta Lake
 
+When an automated model triggers high-impact actions like forcing MFA or blocking an account, regulations such as SOC 2 and ISO 27001 require an immutable trail. Appending every prediction, model version, action taken, and latency to a clustered Delta table gives compliance teams fast, queryable history.
+
 ```python
 # Write immutable audit logs of all AI inferences for SOC2 / ISO27001 regulatory compliance
 audit_schema = "event_id STRING, user_id STRING, model_version STRING, raw_prediction DOUBLE, final_action STRING, timestamp TIMESTAMP, latency_ms DOUBLE"
@@ -587,6 +613,8 @@ audit_record = [
 ```
 
 ### 7.3 Adversarial Red-Teaming & Pre-Inference PII Sanitization
+
+Sending raw logs containing email addresses or IP addresses to external LLMs or inference tables creates privacy and compliance exposure. This pre-inference sanitizer strips emails and deterministically hashes IPv4 addresses with a secret salt so models can still group repeat offenders without ever seeing real PII.
 
 ```python
 import re

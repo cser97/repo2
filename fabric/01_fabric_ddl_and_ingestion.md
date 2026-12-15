@@ -2,8 +2,7 @@
 ================================================================================
 
 ### 1.1 Create Delta Table with Liquid Clustering & Table Properties
-Liquid Clustering dynamically groups data on up to 4 columns without partition skew or directory hierarchy
-lock-in.
+Use this DDL when creating a new Bronze/Silver/Gold Delta table that needs fast filtering without rigid folder partitioning or manual skew management. `CLUSTER BY` dynamically groups data on up to 4 columns as data arrives, while `TBLPROPERTIES` enables row-level Change Data Feed (`CDF`) plus automatic write optimization and small-file compaction. The underscore-prefixed audit columns capture lineage and pipeline run context for debugging and backfills.
 
 ```sql
 # %sql
@@ -58,7 +57,7 @@ print("Unenforced constraints applied for Direct Lake query optimization.")
 ---
 
 ### 1.3 Create Warehouse Table with IDENTITY Column and Primary Key (T-SQL)
-In the Synapse Data Warehouse engine in Fabric, surrogate keys are generated using `IDENTITY(1,1)`.
+Use this pattern in Fabric Data Warehouse when building dimension tables that need stable, engine-managed surrogate keys decoupled from source system IDs. `IDENTITY(1,1)` auto-generates unique sequential integers on insert, and the `NOT ENFORCED` primary key gives the query optimizer cardinality metadata without slowing down loads with write-time uniqueness checks.
 
 ```python
 # Synapse Data Warehouse T-SQL:
@@ -83,8 +82,7 @@ print("Warehouse table with IDENTITY surrogate key created.")
 ## 2. File Ingestion Syntaxes (`COPY INTO` & Auto Loader)
 
 ### 2.1 Idempotent Bulk File Ingestion (`COPY INTO`)
-`COPY INTO` provides ACID-compliant, restartable bulk loads into Delta tables directly from ADLS/OneLake ABFSS
-paths.
+Use `COPY INTO` for scheduled bulk loads from OneLake/ADLS where rerunning the job must not insert duplicate rows. Delta tracks every previously ingested file path inside `_delta_log`, so retries only load new arrivals. Setting `mergeSchema` lets the table absorb newly added columns automatically, and `ignoreChanges` skips warnings if source files are overwritten or removed.
 
 ```sql
 # %sql
@@ -103,7 +101,7 @@ print("COPY INTO command ready.")
 ---
 
 ### 2.2 Auto Loader Stream-Batch Ingestion (`cloudFiles`)
-Auto Loader incrementally discovers new files arriving in OneLake storage without expensive directory listing.
+Use Auto Loader when landing folders grow large and full directory listings become slow or expensive on scheduled runs. `cloudFiles` tracks discovered files and inferred schema inside `checkpointLocation` and `schemaLocation`, while sending malformed fields to `_rescued_data` instead of failing the batch. Using `trigger(availableNow=True)` drains all pending files incrementally and then shuts down the job like a batch pipeline.
 
 ```python
 # PySpark Auto Loader Ingestion:
@@ -137,8 +135,7 @@ print("Auto Loader stream-batch pattern defined.")
 ---
 
 ### 2.3 Malformed Parsing Reader Modes (`PERMISSIVE` with `_corrupt_record`)
-Captures corrupted JSON/CSV payloads into a dedicated string column rather than crashing the ingestion
-pipeline.
+Use `PERMISSIVE` mode when ingesting messy CSV or JSON files so a single malformed row does not crash the entire pipeline. Spark routes any unparseable raw line into the `_corrupt_record` string column while still loading valid rows normally. Inspect and quarantine non-null `_corrupt_record` rows before writing downstream, or that extra column will break strict schema expectations.
 
 ```python
 def read_with_quarantine_mode(spark, path):
@@ -157,7 +154,7 @@ print("PERMISSIVE corrupt record reader mode configured.")
 ---
 
 ### 2.4 Event Time Windowing & Watermarking (Structured Streaming)
-Handles network latency and out-of-order events by buffering late data up to a 2-minute watermark threshold.
+Use event-time watermarking when streaming sensor or app events arrive late or out of order due to network lag. `withWatermark("timestamp", "2 minutes")` tells Spark to hold each 5-minute aggregation window open for 2 extra minutes past the latest seen event time before finalizing the output. Events arriving later than the watermark are dropped, which keeps streaming memory bounded instead of growing forever.
 
 ```python
 # from pyspark.sql.functions import avg, window
@@ -183,8 +180,7 @@ print("Event-time watermarking logic defined.")
 ## 3. Database & Real-Time Ingestion (JDBC & EventHubs)
 
 ### 3.1 Parallel Relational Database Ingestion via JDBC
-Uses partition stride parameters (`lowerBound`, `upperBound`, `numPartitions`) to split table scans across
-multiple Spark worker cores.
+Use parallel JDBC reads when pulling large SQL tables so Spark does not funnel the entire extract through a single executor connection. Supplying `partitionColumn`, `lowerBound`, `upperBound`, and `numPartitions` splits the numeric key range into 16 concurrent queries across workers. Pick a uniformly distributed, indexed integer column — skewed IDs still leave one worker stuck with most of the data, and too many partitions can overload the source database.
 
 ```python
 def read_jdbc_parallel(spark, db_password):
