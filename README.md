@@ -69,11 +69,13 @@ flowchart TD
         A2 --> A3["03: Vector AI, DiskANN & CI/CD"]
     end
     subgraph Track7["🧠 AI Engineering Syntax Track"]
-        AI1["01: Chunking, Embeddings & RRF"] --> AI2["02: 5 RAG Patterns & Citations"]
-        AI2 --> AI3["03: Prompts, JSON & Tools"]
-        AI3 --> AI4["04: ReAct, Multi-Agent & MCP"]
-        AI4 --> AI5["05: Memory, Guardrails & Retry"]
-        AI5 --> AI6["06: Ollama, SSE, LoRA & Evals"]
+        AI1["01: Ingestion & Chunking"] --> AI2["02: Embeddings & Vector Indexes"]
+        AI2 --> AI3["03: Hybrid Search"]
+        AI3 --> AI4["04: Prompts, JSON & Tools"]
+        AI4 --> AI5["05: RAG Patterns & Citations"]
+        AI5 --> AI6["06: Agents & MCP"]
+        AI6 --> AI7["07: Memory & Guardrails"]
+        AI7 --> AI8["08: Serving, LoRA & Evals"]
     end
 ```
 
@@ -138,12 +140,14 @@ repo2/
 │   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
 │
 ├── ai/
-│   ├── 01_chunking_embeddings_and_vectors.md      # 🧠 Guide 1: Cleaning, PII, Chunking, Embeddings, BM25 & RRF
-│   ├── 02_rag_patterns_and_citations.md           # 🧠 Guide 2: Naive, Advanced, CRAG, Self-RAG, Adaptive & GraphRAG
-│   ├── 03_prompts_structured_outputs_and_tools.md # 🧠 Guide 3: Gemini Roles, Pydantic JSON & Tool Calling
-│   ├── 04_agents_react_multiagent_and_mcp.md      # 🧠 Guide 4: ReAct Loop, Supervisor Handoffs & FastMCP
-│   ├── 05_memory_guardrails_caching_and_routing.md # 🧠 Guide 5: sqlglot AST Guardrails, Memory, Cache & 429 Retry
-│   ├── 06_serving_ollama_finetuning_and_evals.md  # 🧠 Guide 6: Ollama, FastAPI SSE, LoRA/QLoRA & RAG Triad
+│   ├── 01_ingestion_and_chunking.md               # 🧠 Guide 1: Cleaning, PII, Tokens & Chunking
+│   ├── 02_embeddings_and_vector_indexes.md        # 🧠 Guide 2: Gemini Embeddings, Cosine, FAISS & Chroma
+│   ├── 03_hybrid_search.md                        # 🧠 Guide 3: BM25, Dense Search & RRF
+│   ├── 04_prompts_structured_outputs_and_tools.md # 🧠 Guide 4: Gemini Roles, Pydantic JSON & Tool Calling
+│   ├── 05_rag_patterns_and_citations.md           # 🧠 Guide 5: Naive, Advanced, CRAG, Self-RAG, Adaptive & GraphRAG
+│   ├── 06_agents_react_multiagent_and_mcp.md      # 🧠 Guide 6: ReAct Loop, Supervisor Handoffs & FastMCP
+│   ├── 07_memory_guardrails_caching_and_routing.md # 🧠 Guide 7: sqlglot AST Guardrails, Memory, Cache & 429 Retry
+│   ├── 08_serving_ollama_finetuning_and_evals.md  # 🧠 Guide 8: Ollama, FastAPI SSE, LoRA/QLoRA & RAG Triad
 │   └── README.md                                  # 📖 AI Syntax Index (pairs 1:1 with repo1/ai_engineering/)
 │
 ├── devops/
@@ -260,16 +264,18 @@ Covers Azure SQL Database & SQL Server T-SQL internals, security, performance tu
 
 ## 🧠 7. AI Engineering Code & Syntax Curriculum (`ai/`)
 
-Copy-pasteable Python syntax distilled from `Projectx/agentic-ai-playbook/` and `AI/notes/` (`T1–T13`), paired 1-to-1 with `repo1/ai_engineering/`.
+Copy-pasteable syntax distilled from `Projectx/agentic-ai-playbook/` and `AI/notes/` (`T1–T13`), paired 1-to-1 with `repo1/ai_engineering/`. The sequence follows the implementation flow from document preparation through retrieval, RAG, and serving.
 
 | Guide | Focus Area | Key Concepts Demonstrated |
 | :--- | :--- | :--- |
-| **`01_chunking_embeddings_and_vectors.md`** | **Ingestion, Embeddings & Search (`T1–T5`)** | Unicode cleaning, PII regex masking, `tiktoken`, fixed/section chunking, cosine math, BM25, RRF, FAISS & Chroma. |
-| **`02_rag_patterns_and_citations.md`** | **All 5 RAG Patterns (`T7`)** | Grounded context prompt, Query-Transform, CRAG, Self-RAG, Adaptive Router, lightweight GraphRAG & citation validation. |
-| **`03_prompts_structured_outputs_and_tools.md`** | **Prompts & Structured JSON (`T6`)** | `google-genai` roles/hyperparameters, Pydantic `response_schema`, function calling & Few-Shot/CoT template. |
-| **`04_agents_react_multiagent_and_mcp.md`** | **Agents & MCP (`T8`)** | Tool registry, bounded ReAct loop (`max_steps`), Supervisor/Worker handoffs & minimal `FastMCP` server. |
-| **`05_memory_guardrails_caching_and_routing.md`** | **Guardrails & Resilience (`T8, T12`)** | `sqlglot` read-only AST validator, sliding window memory, semantic cache, 429 backoff+jitter & model router. |
-| **`06_serving_ollama_finetuning_and_evals.md`** | **Serving, LoRA & Evals (`T9–T11, T13`)** | Ollama CLI/HTTP, FastAPI SSE streaming, `PEFT`/QLoRA setup, RAG Triad metrics & Docker vLLM command. |
+| **`01_ingestion_and_chunking.md`** | **Ingestion & Chunking (`T1–T2`)** | Unicode cleaning, PII masking, `tiktoken`, and fixed/section chunking. |
+| **`02_embeddings_and_vector_indexes.md`** | **Embeddings & Indexes (`T3–T4`)** | Gemini embeddings, cosine similarity, FAISS and Chroma vector indexes. |
+| **`03_hybrid_search.md`** | **Lexical & Hybrid Search (`T5`)** | BM25 scoring, dense results, and Reciprocal Rank Fusion. |
+| **`04_prompts_structured_outputs_and_tools.md`** | **Prompts & Structured JSON (`T6`)** | `google-genai` roles/hyperparameters, Pydantic `response_schema`, function calling & Few-Shot/CoT template. |
+| **`05_rag_patterns_and_citations.md`** | **RAG Patterns (`T7`)** | Grounded context prompt, Query-Transform, CRAG, Self-RAG, Adaptive Router, lightweight GraphRAG & citation validation. |
+| **`06_agents_react_multiagent_and_mcp.md`** | **Agents & MCP (`T8`)** | Tool registry, bounded ReAct loop (`max_steps`), Supervisor/Worker handoffs & minimal `FastMCP` server. |
+| **`07_memory_guardrails_caching_and_routing.md`** | **Guardrails & Resilience (`T8, T12`)** | `sqlglot` read-only AST validator, sliding window memory, semantic cache, 429 backoff+jitter & model router. |
+| **`08_serving_ollama_finetuning_and_evals.md`** | **Serving, LoRA & Evals (`T9–T11, T13`)** | Ollama CLI/HTTP, FastAPI SSE streaming, `PEFT`/QLoRA setup, RAG Triad metrics & Docker vLLM command. |
 
 ---
 
