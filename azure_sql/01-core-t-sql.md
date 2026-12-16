@@ -91,19 +91,27 @@ INSERT INTO InStoreOrders (Amount) VALUES (19.99);
 
 ## 3. Server-Side Programmability (`VIEW`, `iTVF`, `PROCEDURE`)
 
-Packaging reusable read and write logic on the server cuts duplicate SQL across apps and tightens security boundaries. `WITH SCHEMABINDING` locks a view's underlying table columns against accidental drops or type changes, and inline table-valued functions (iTVFs) get inlined by the optimizer like views for strong performance. Stored procedures bundle multi-step writes into one callable unit that can also carry `EXECUTE` permission without exposing raw tables.
+Packaging reusable read and write logic on the server cuts duplicate SQL across apps and tightens security boundaries.
+
+### A. Views (`WITH SCHEMABINDING`)
+`WITH SCHEMABINDING` locks a view's underlying table columns against accidental drops or type changes.
 
 ```sql
--- 1. View with SCHEMABINDING (prevents breaking changes to Customers table)
+-- View with SCHEMABINDING (prevents breaking changes to Customers table)
 CREATE VIEW dbo.vw_ActiveCustomers
-WITH SCHEMABINDING #explain
+WITH SCHEMABINDING
 AS
     SELECT CustomerID, FullName, Email
     FROM dbo.Customers
     WHERE IsActive = 1;
 GO
+```
 
--- 2. Inline Table-Valued Function (Preferred over scalar functions for performance)
+### B. Inline Table-Valued Functions (iTVF)
+Inline table-valued functions are expanded by the optimizer like views for strong performance (prefer them over scalar UDFs).
+
+```sql
+-- Inline Table-Valued Function (parameterized reusable query)
 CREATE FUNCTION dbo.fn_GetCustomerOrders (@CustomerID INT)
 RETURNS TABLE
 AS
@@ -113,8 +121,13 @@ RETURN (
     WHERE CustomerID = @CustomerID
 );
 GO
+```
 
--- 3. Stored Procedure (Packages multiple steps)
+### C. Stored Procedures
+Stored procedures bundle multi-step writes into one callable unit that can carry `EXECUTE` permission without exposing raw tables.
+
+```sql
+-- Stored Procedure (packages multiple write steps)
 CREATE PROCEDURE dbo.usp_PlaceOrder
     @CustomerID INT,
     @ProductID INT,
@@ -163,7 +176,8 @@ WHERE RowNum <= 3;
 
 ## 5. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`) & `EXISTS`
 
-Multi-step writes like decrementing stock and logging history must succeed or fail together so inventory never goes out of sync. `SET XACT_ABORT ON` forces automatic rollback on most runtime errors, while `TRY...CATCH` checks `@@TRANCOUNT > 0`, rolls back cleanly, and re-throws the original error with `THROW`. Below it, `EXISTS` runs a fast semi-join that stops scanning on the first matching order per customer.
+### A. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`)
+Multi-step writes like decrementing stock and logging history must succeed or fail together so inventory never goes out of sync. `SET XACT_ABORT ON` forces automatic rollback on most runtime errors, while `TRY...CATCH` checks `@@TRANCOUNT > 0`, rolls back cleanly, and re-throws the original error with `THROW`.
 
 ```sql
 -- Safe Transaction with Error Handling
@@ -198,7 +212,12 @@ BEGIN
     END CATCH
 END;
 GO
+```
 
+### B. Correlated Subquery (`EXISTS`)
+`EXISTS` runs a fast semi-join that stops scanning on the first matching row per customer, making it ideal for existence checks.
+
+```sql
 -- Correlated Subquery using EXISTS: Find customers who have placed at least one order
 SELECT c.CustomerID, c.FullName
 FROM dbo.Customers AS c

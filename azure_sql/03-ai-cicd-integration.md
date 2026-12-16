@@ -37,18 +37,24 @@ WHEN NOT MATCHED THEN INSERT (Code, Name) VALUES (Source.Code, Source.Name);
 
 ## 2. Change Tracking & Change Data Capture (CDC)
 
-Use these built-in features to feed incremental pipelines or event triggers without expensive full-table polling. Lightweight Change Tracking records *which* primary keys changed since a version number (ideal for Azure Functions SQL triggers), whereas CDC captures full before-and-after column values for auditing and warehouse history. Enable Change Tracking only when you do not need every intermediate column value between syncs.
+### A. Change Tracking (Lightweight Key Changes)
+Lightweight Change Tracking records *which* primary keys changed since a version number (ideal for Azure Functions SQL triggers) without storing every intermediate column value.
 
 ```sql
--- 1. Enable lightweight Change Tracking (Used by Azure Functions SQL Triggers)
+-- Enable lightweight Change Tracking (Used by Azure Functions SQL Triggers)
 ALTER DATABASE SalesDB SET CHANGE_TRACKING = ON (CHANGE_RETENTION = 2 DAYS, AUTO_CLEANUP = ON);
 ALTER TABLE dbo.Products ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON);
 
 -- Query which ProductIDs changed since version 10
 SELECT ct.ProductID, ct.SYS_CHANGE_OPERATION
 FROM CHANGETABLE(CHANGES dbo.Products, 10) AS ct;
+```
 
--- 2. Enable Change Data Capture / CDC (Captures full before & after values)
+### B. Change Data Capture / CDC (Full Row History)
+CDC captures full before-and-after column values for auditing and data warehouse history.
+
+```sql
+-- Enable Change Data Capture / CDC (Captures full before & after values)
 EXEC sys.sp_cdc_enable_db;
 EXEC sys.sp_cdc_enable_table
     @source_schema = N'dbo',
@@ -105,12 +111,13 @@ SET @SearchVector = AI_GENERATE_EMBEDDINGS(N'kitchen remodel ideas' USE MODEL My
 
 ## 4. Vector Search (`VECTOR_DISTANCE`, `DISKANN`, `VECTOR_SEARCH`) & Hybrid Search (RRF)
 
-Use exact `VECTOR_DISTANCE` when querying a small or tightly pre-filtered subset where 100% recall matters, and switch to a `DISKANN` index with `VECTOR_SEARCH` for millisecond approximate nearest-neighbor search over millions of rows. Because vector search captures meaning while full-text search nails exact part numbers or keywords, the second block merges both ranked lists via Reciprocal Rank Fusion (`1 / (60 + rank)`) in one `FULL OUTER JOIN`.
+### A. Exact Vector Search (`VECTOR_DISTANCE`)
+Use exact `VECTOR_DISTANCE` when querying a small or tightly pre-filtered subset where 100% recall matters.
 
 ```sql
 DECLARE @QueryVector VECTOR(1536) = AI_GENERATE_EMBEDDINGS(N'waterproof hiking boots' USE MODEL MyEmbeddingModel);
 
--- 1. Exact Search (VECTOR_DISTANCE): Best for small or pre-filtered tables
+-- Exact Search: Best for small or pre-filtered tables
 SELECT TOP (5)
     ProductID,
     ProductName,
@@ -118,13 +125,20 @@ SELECT TOP (5)
 FROM dbo.Products
 WHERE Category = 'Footwear' -- Filters down to a small subset first
 ORDER BY Distance ASC;      -- Smaller distance = closer semantic match
+```
 
--- 2. Create a DiskANN Vector Index for large-scale approximate search (needs ~100+ non-null rows)
+### B. Approximate Vector Search (`DISKANN` + `VECTOR_SEARCH`)
+Switch to a `DISKANN` index with `VECTOR_SEARCH` for millisecond approximate nearest-neighbor search over millions of rows.
+
+```sql
+DECLARE @QueryVector VECTOR(1536) = AI_GENERATE_EMBEDDINGS(N'waterproof hiking boots' USE MODEL MyEmbeddingModel);
+
+-- 1. Create a DiskANN Vector Index for large-scale approximate search (needs ~100+ non-null rows)
 CREATE VECTOR INDEX VEC_IX_Products_Desc
 ON dbo.Products (DescriptionVector)
 WITH (METRIC = 'cosine', TYPE = 'DISKANN');
 
--- 3. Approximate Search (VECTOR_SEARCH): Millisecond latency over 20M+ rows
+-- 2. Approximate Search: Millisecond latency over 20M+ rows
 SELECT TOP (10)
     p.ProductID,
     p.ProductName,
@@ -139,20 +153,18 @@ FROM VECTOR_SEARCH(
 ORDER BY vs.distance ASC;
 ```
 
+### C. Full-Text & Hybrid Search (Reciprocal Rank Fusion)
+Because vector search captures meaning while full-text search nails exact part numbers or keywords, merge both ranked lists via Reciprocal Rank Fusion (`1 / (60 + rank)`) in one `FULL OUTER JOIN`.
+
 ```sql
--- Full-Text Index + Hybrid Search (Keyword Rank + Vector Rank via Reciprocal Rank Fusion)
+-- 1. Setup Full-Text Index
 CREATE FULLTEXT CATALOG ProductCatalog AS DEFAULT;
 CREATE FULLTEXT INDEX ON dbo.Products (Description)
 KEY INDEX PK_Products;
 
--- Full-Text Search using FREETEXTTABLE
-SELECT TOP (10) p.ProductID, p.ProductName, ft.[RANK]
-FROM dbo.Products AS p
-JOIN FREETEXTTABLE(dbo.Products, Description, 'waterproof boots') AS ft
-    ON p.ProductID = ft.[KEY]
-ORDER BY ft.[RANK] DESC;
+-- 2. Hybrid Search Pattern (Keyword Rank + Vector Rank via RRF)
+DECLARE @QueryVector VECTOR(1536) = AI_GENERATE_EMBEDDINGS(N'waterproof hiking boots' USE MODEL MyEmbeddingModel);
 
--- Hybrid Search Pattern (RRF)
 WITH KeywordSearch AS (
     SELECT TOP (20)
         [KEY] AS ProductID,

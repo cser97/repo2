@@ -6,17 +6,22 @@
 
 ## 1. Dynamic Data Masking (DDM) & Row-Level Security (RLS)
 
-Use DDM to hide sensitive fields like emails from unauthorized viewers at query time without changing application code, granting `UNMASK` only to privileged roles. Use RLS to enforce tenant isolation automatically at the database layer: the `SCHEMABINDING` filter function reads `SESSION_CONTEXT('TenantID')`, and the `SECURITY POLICY` silently appends that filter to every query against `dbo.Orders`. Remember that DDM does not block inference attacks—treat it as obfuscation, not encryption.
+### A. Dynamic Data Masking (DDM)
+Use DDM to hide sensitive fields like emails from unauthorized viewers at query time without changing application code, granting `UNMASK` only to privileged roles. Remember that DDM does not block inference attacks—treat it as obfuscation, not encryption.
 
 ```sql
--- 1. Dynamic Data Masking (Hide full email from support agents; Finance sees real data)
+-- Hide full email from support agents; Finance sees real data
 ALTER TABLE dbo.Customers
 ALTER COLUMN Email ADD MASKED WITH (FUNCTION = 'email()');
 
 GRANT UNMASK TO FinanceRole; -- Allows FinanceRole to view unmasked values
+```
 
--- 2. Row-Level Security (Multi-tenant isolation: Tenant A never sees Tenant B's rows)
--- Step A: Create an inline table-valued filter function with SCHEMABINDING
+### B. Row-Level Security (RLS)
+Use RLS to enforce tenant isolation automatically at the database layer: the `SCHEMABINDING` filter function reads `SESSION_CONTEXT('TenantID')`, and the `SECURITY POLICY` silently appends that filter to every query against `dbo.Orders`.
+
+```sql
+-- Step 1: Create an inline table-valued filter function with SCHEMABINDING
 CREATE FUNCTION dbo.fn_TenantFilter(@TenantID INT)
 RETURNS TABLE
 WITH SCHEMABINDING
@@ -25,24 +30,35 @@ RETURN SELECT 1 AS fn_Result
 WHERE @TenantID = CAST(SESSION_CONTEXT(N'TenantID') AS INT);
 GO
 
--- Step B: Attach the function to the Orders table via a Security Policy
+-- Step 2: Attach the function to the Orders table via a Security Policy
 CREATE SECURITY POLICY dbo.TenantSecurityPolicy
 ADD FILTER PREDICATE dbo.fn_TenantFilter(TenantID) ON dbo.Orders
 WITH (STATE = ON);
+GO
+
+-- Step 3: App sets TenantID on the connection before querying
+EXEC sp_set_session_context @key = N'TenantID', @value = 42;
+SELECT * FROM dbo.Orders; -- Returns only TenantID = 42 rows automatically
 ```
 
 ---
 
 ## 2. Least Privilege Permissions & Managed Identity
 
-Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak. For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts. Both patterns centralize access control in Entra ID and database roles.
+### A. Least Privilege (`GRANT EXECUTE` + `DENY` Table CRUD)
+Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak.
 
 ```sql
--- 1. Least Privilege: App can run a stored procedure, but cannot touch the underlying table
+-- App can run a stored procedure, but cannot touch the underlying table
 GRANT EXECUTE ON dbo.usp_PlaceOrder TO WebAppRole;
 DENY SELECT, INSERT, UPDATE, DELETE ON dbo.Orders TO WebAppRole;
+```
 
--- 2. Database Scoped Credential (Allows SQL to call Azure OpenAI without hardcoded keys)
+### B. Managed Identity Credential
+For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts.
+
+```sql
+-- Allows SQL to call Azure OpenAI without hardcoded keys
 CREATE DATABASE SCOPED CREDENTIAL [https://azure.com]
 WITH IDENTITY = 'Managed Identity';
 ```
@@ -51,10 +67,11 @@ WITH IDENTITY = 'Managed Identity';
 
 ## 3. Diagnostics: DMVs, Query Store & Implicit Conversion Fix
 
-When production slows down, combine `sys.dm_exec_requests` (live snapshot of running sessions, waits, and blockers) with Query Store (`sp_query_store_force_plan`) to lock in a proven execution plan without redeploying code. Always match query literal types to the column's actual data type—passing an `NVARCHAR` literal (`N'...'`) against an indexed `VARCHAR` column triggers `CONVERT_IMPLICIT`, turning a fast Index Seek into a full table scan.
+### A. Live Blocking Radar (DMVs)
+Use `sys.dm_exec_requests` for a live snapshot of currently running sessions, waits, and blockers.
 
 ```sql
--- 1. Live Radar (DMV): Find active queries and see who is blocking whom right now
+-- Find active queries and see who is blocking whom right now
 SELECT
     session_id,
     blocking_session_id,
@@ -64,11 +81,20 @@ SELECT
     DB_NAME(database_id) AS DatabaseName
 FROM sys.dm_exec_requests
 WHERE session_id > 50;
+```
 
--- 2. Flight Recorder (Query Store): Force a known good plan without changing app code
+### B. Plan Forcing (Query Store)
+Use `sp_query_store_force_plan` to lock in a proven historical execution plan without redeploying application code.
+
+```sql
+-- Force a known good plan without changing app code
 EXEC sp_query_store_force_plan @query_id = 42, @plan_id = 108;
+```
 
--- 3. Fix Implicit Conversion Warning: Match parameter data type to the indexed column type
+### C. Fixing Implicit Conversion (`CONVERT_IMPLICIT`)
+Always match query literal types to the column's actual data type—passing an `NVARCHAR` literal (`N'...'`) against an indexed `VARCHAR` column triggers `CONVERT_IMPLICIT`, turning a fast Index Seek into a full table scan.
+
+```sql
 -- BAD (Causes CONVERT_IMPLICIT scan if CustomerCode is VARCHAR):
 -- SELECT * FROM dbo.Customers WHERE CustomerCode = N'CUST100';
 
@@ -121,19 +147,30 @@ COMMIT TRANSACTION;
 
 ## 6. Rowstore vs. Columnstore Indexes
 
-Pick your index format to match the workload shape: rowstore B-Tree indexes with `INCLUDE` covering columns deliver fast point lookups for OLTP apps, whereas a Clustered Columnstore Index compresses data by column for high-speed analytical scans and aggregations. When a single table must serve both real-time transactions and live dashboards, add a Nonclustered Columnstore Index on top of the rowstore table.
+### A. Nonclustered Rowstore Index (OLTP)
+Rowstore B-Tree indexes with `INCLUDE` covering columns deliver fast single-row point lookups for transactional apps.
 
 ```sql
--- 1. Rowstore Index: Best for fast single-row transactional lookups (OLTP)
+-- Best for fast single-row transactional lookups (OLTP)
 CREATE NONCLUSTERED INDEX IX_Orders_CustomerID
 ON dbo.Orders (CustomerID)
 INCLUDE (OrderDate, TotalAmount);
+```
 
--- 2. Clustered Columnstore Index: Best for large analytical scans & aggregations (OLAP)
+### B. Clustered Columnstore Index (OLAP)
+A Clustered Columnstore Index compresses data by column for high-speed analytical scans and aggregations.
+
+```sql
+-- Best for large analytical scans & aggregations (OLAP)
 CREATE CLUSTERED COLUMNSTORE INDEX CCI_SalesHistory
 ON dbo.SalesHistory;
+```
 
--- 3. Nonclustered Columnstore Index: Add real-time analytics on top of an OLTP rowstore table
+### C. Nonclustered Columnstore Index (HTAP)
+When a single table must serve both real-time transactions and live dashboards, add a Nonclustered Columnstore Index on top of the rowstore table.
+
+```sql
+-- Add real-time analytics on top of an OLTP rowstore table
 CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_Orders_Analytics
 ON dbo.Orders (OrderDate, Region, TotalAmount);
 ```
