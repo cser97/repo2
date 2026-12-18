@@ -1,10 +1,60 @@
 # DP-800 Core T-SQL — Code Syntax Reference
 
-*(Theory & conceptual notes live in [`repo1/azure/sql_db/01-core-t-sql.md`](https://github.com/cser97/repo1/blob/main/azure/sql_db/01-core-t-sql.md).)*
+*(Theory & conceptual notes live in [`repo1/azure/azure_sql/01-core-t-sql.md`](https://github.com/cser97/repo1/blob/main/azure/azure_sql/01-core-t-sql.md).)*
 
 ---
 
-## 1. Data Integrity Constraints (`PRIMARY KEY`, `UNIQUE`, `CHECK`, `DEFAULT`, `FK`)
+## 1. Specialized Table Types (Temporal, Ledger, Graph, In-Memory, External)
+
+### A. Temporal Table (`SYSTEM_VERSIONING = ON`)
+Tracks automatic row history in a paired history table so you can query point-in-time snapshots with `FOR SYSTEM_TIME AS OF`.
+
+```sql
+CREATE TABLE dbo.EmployeeSalary (
+    EmpID     INT PRIMARY KEY,
+    Salary    DECIMAL(12, 2) NOT NULL,
+    ValidFrom DATETIME2 GENERATED ALWAYS AS ROW START NOT NULL,
+    ValidTo   DATETIME2 GENERATED ALWAYS AS ROW END   NOT NULL,
+    PERIOD FOR SYSTEM_TIME (ValidFrom, ValidTo)
+)
+WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.EmployeeSalaryHistory));
+
+-- Time-travel query: see salaries as of last week
+SELECT EmpID, Salary
+FROM dbo.EmployeeSalary
+FOR SYSTEM_TIME AS OF '2026-12-11T00:00:00';
+```
+
+### B. Ledger Table (`LEDGER = ON`)
+Adds cryptographic hash digests so auditors can verify no DBA or attacker tampered with historical rows.
+
+```sql
+CREATE TABLE dbo.AuditPayments (
+    PaymentID INT PRIMARY KEY,
+    Amount    DECIMAL(12, 2) NOT NULL
+)
+WITH (SYSTEM_VERSIONING = ON, LEDGER = ON);
+```
+
+### C. Graph Table (`NODE`, `EDGE`, `MATCH`)
+Models many-to-many relationships natively without complex self-join chains.
+
+```sql
+CREATE TABLE dbo.Person (PersonID INT PRIMARY KEY, Name NVARCHAR(100)) AS NODE;
+CREATE TABLE dbo.Follows AS EDGE;
+
+SELECT p1.Name, p2.Name
+FROM dbo.Person p1, dbo.Follows f, dbo.Person p2
+WHERE MATCH(p1-(f)->p2);
+```
+
+### D. In-Memory & External Tables
+- **In-Memory (`MEMORY_OPTIMIZED = ON`)**: Lock-free RAM tables for extreme OLTP write contention.
+- **External (`CREATE EXTERNAL TABLE`)**: Queries Parquet/CSV files in ADLS Gen2 directly via PolyBase/external data sources without loading them into SQL storage.
+
+---
+
+## 2. Data Integrity Constraints (`PRIMARY KEY`, `UNIQUE`, `CHECK`, `DEFAULT`, `FK`)
 
 Constraints enforce business rules inside the database engine so bad data gets rejected even if an app forgets to validate it. `PRIMARY KEY`, `UNIQUE`, `CHECK`, and `FOREIGN KEY` block duplicates, invalid ranges, and orphan rows, while `DEFAULT` fills omitted columns automatically. A classic gotcha shown in Example 3: passing an explicit `NULL` never triggers `DEFAULT`—it hits the `NOT NULL` error instead.
 
@@ -45,7 +95,7 @@ VALUES (103, 1, 5, NULL);
 
 ---
 
-## 2. Auto-Numbering: `IDENTITY` vs. `SEQUENCE`
+## 3. Auto-Numbering: `IDENTITY` vs. `SEQUENCE`
 
 ### A. Using `IDENTITY` (Single Table Only)
 Use `IDENTITY(seed, increment)` when you want SQL Server to auto-generate surrogate integer IDs inside one standalone table. You omit the `TicketID` column during `INSERT`, and the engine assigns the next number automatically. Rolled-back inserts can leave gaps in the sequence, so never assume IDs are gap-free.
@@ -89,7 +139,7 @@ INSERT INTO InStoreOrders (Amount) VALUES (19.99);
 
 ---
 
-## 3. Server-Side Programmability (`VIEW`, `iTVF`, `PROCEDURE`)
+## 4. Server-Side Programmability (`VIEW`, `iTVF`, `PROCEDURE`)
 
 Packaging reusable read and write logic on the server cuts duplicate SQL across apps and tightens security boundaries.
 
@@ -142,7 +192,7 @@ GO
 
 ---
 
-## 4. CTEs & Window Functions
+## 5. CTEs & Window Functions
 
 Use a CTE paired with window functions when you need per-group rankings and running totals in a single readable pass instead of slow self-joins. `ROW_NUMBER` partitions by customer to grab the top 3 orders, while `SUM(...) OVER (... ROWS UNBOUNDED PRECEDING)` accumulates chronological spend. Adding `OrderID` as a tie-breaker prevents unstable ordering when two orders share the same `OrderDate`.
 
@@ -174,7 +224,7 @@ WHERE RowNum <= 3;
 
 ---
 
-## 5. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`) & `EXISTS`
+## 6. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`) & `EXISTS`
 
 ### A. Safe Transactions (`XACT_ABORT` + `TRY...CATCH`)
 Multi-step writes like decrementing stock and logging history must succeed or fail together so inventory never goes out of sync. `SET XACT_ABORT ON` forces automatic rollback on most runtime errors, while `TRY...CATCH` checks `@@TRANCOUNT > 0`, rolls back cleanly, and re-throws the original error with `THROW`.
@@ -230,7 +280,7 @@ WHERE EXISTS (
 
 ---
 
-## 6. Native JSON Handling
+## 7. Native JSON Handling
 
 ### A. Reading & Shredding JSON (`JSON_VALUE`, `JSON_QUERY`, `OPENJSON`)
 Operational APIs often land nested JSON payloads in a single column, and you need relational rows and columns for joins or BI reporting. `JSON_VALUE` returns a single scalar string, `JSON_QUERY` returns a JSON object/array fragment, and `CROSS APPLY OPENJSON ... WITH (...)` shreds an array into typed SQL rows. Guarding with `ISJSON(...) = 1` prevents malformed rows from aborting the query.
@@ -327,7 +377,7 @@ WHERE JSON_PATH_EXISTS(OrderJson, '$.channel') = 1       -- Matches 101 & 102 (k
 
 ---
 
-## 7. Regex & Fuzzy Matching in T-SQL
+## 8. Regex & Fuzzy Matching in T-SQL
 
 ### A. Regular Expressions (`REGEXP_LIKE`, `REGEXP_REPLACE`, `REGEXP_SUBSTR`)
 Built-in regex functions handle validation, cleanup, and extraction tasks that are brittle or unreadable with nested `LIKE`, `REPLACE`, and `SUBSTRING` calls. `REGEXP_LIKE` flags malformed emails, `REGEXP_REPLACE` strips non-digit punctuation from phone numbers, and `REGEXP_SUBSTR` pulls structured order codes from free text. Because regex expressions are CPU-heavy and non-SARGable, avoid leading-pattern regex scans on huge unindexed tables when simpler predicates work.
@@ -371,7 +421,7 @@ WHERE JARO_WINKLER_SIMILARITY(a.CustomerName, b.CustomerName) >= 90;
 
 ---
 
-## 8. SQL MCP Server Config (`.vscode/mcp.json`)
+## 9. SQL MCP Server Config (`.vscode/mcp.json`)
 
 This configuration registers a remote HTTP Model Context Protocol (MCP) server inside VS Code so AI assistants can discover and query your SQL tools safely through a hosted endpoint. Placing it in `.vscode/mcp.json` shares the server definition across your workspace without hardcoding database credentials in source files.
 

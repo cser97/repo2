@@ -1,20 +1,67 @@
 # DP-800 Security & Performance — Code Syntax Reference
 
-*(Theory & conceptual notes live in [`repo1/azure/sql_db/02-security-performance.md`](https://github.com/cser97/repo1/blob/main/azure/sql_db/02-security-performance.md).)*
+*(Theory & conceptual notes live in [`repo1/azure/azure_sql/02-security-performance.md`](https://github.com/cser97/repo1/blob/main/azure/azure_sql/02-security-performance.md).)*
 
 ---
 
-## 1. Dynamic Data Masking (DDM) & Row-Level Security (RLS)
+## 1. Roles, Entra ID & Least Privilege
 
-### A. Dynamic Data Masking (DDM)
-Use DDM to hide sensitive fields like emails from unauthorized viewers at query time without changing application code, granting `UNMASK` only to privileged roles. Remember that DDM does not block inference attacks—treat it as obfuscation, not encryption.
+### A. Entra ID Users, Groups & Managed Identities (`FROM EXTERNAL PROVIDER`)
+Create passwordless contained database users directly from Microsoft Entra ID—using a user's email, an Entra ID security group, or an app Managed Identity—without needing a `master` SQL login.
 
 ```sql
--- Hide full email from support agents; Finance sees real data
+-- 1. Create contained DB users from Entra ID (email, security group, or Managed Identity)
+CREATE USER [alice@company.com] FROM EXTERNAL PROVIDER;
+CREATE USER [sg-data-analysts] FROM EXTERNAL PROVIDER;
+CREATE USER [my-web-app-msi] FROM EXTERNAL PROVIDER;
+```
+
+### B. Built-in vs. Custom Roles (`CREATE ROLE`, `ALTER ROLE`)
+Group users into roles before granting table or mask permissions. Use built-in roles like `db_datareader` for broad read access, or create custom roles like `FinanceRole` and `WebAppRole` for tightly scoped privileges.
+
+```sql
+-- Built-in role: give analyst group read-only access to all tables
+ALTER ROLE db_datareader ADD MEMBER [sg-data-analysts];
+
+-- Custom roles: create dedicated roles and add Entra ID users/identities
+CREATE ROLE FinanceRole;
+ALTER ROLE FinanceRole ADD MEMBER [alice@company.com];
+
+CREATE ROLE WebAppRole;
+ALTER ROLE WebAppRole ADD MEMBER [my-web-app-msi];
+```
+
+### C. Least Privilege (`GRANT EXECUTE` + `DENY` Table CRUD)
+Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak (`DENY` always overrides `GRANT`).
+
+```sql
+-- App can run a stored procedure, but cannot touch the underlying table
+GRANT EXECUTE ON dbo.usp_PlaceOrder TO WebAppRole;
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.Orders TO WebAppRole;
+```
+
+### D. Outbound Managed Identity Credential
+For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts.
+
+```sql
+-- Allows SQL to call Azure OpenAI without hardcoded keys
+CREATE DATABASE SCOPED CREDENTIAL [https://azure.com]
+WITH IDENTITY = 'Managed Identity';
+```
+
+---
+
+## 2. Dynamic Data Masking (DDM) & Row-Level Security (RLS)
+
+### A. Dynamic Data Masking (DDM)
+Use DDM to hide sensitive fields like emails from unauthorized viewers at query time without changing application code, granting `UNMASK` only to privileged roles created in Section 1 (such as `FinanceRole`). Remember that DDM does not block inference attacks—treat it as obfuscation, not encryption.
+
+```sql
+-- Hide full email from support agents; FinanceRole (created in Section 1) sees real data
 ALTER TABLE dbo.Customers
 ALTER COLUMN Email ADD MASKED WITH (FUNCTION = 'email()');
 
-GRANT UNMASK TO FinanceRole; -- Allows FinanceRole to view unmasked values
+GRANT UNMASK TO FinanceRole; -- Allows FinanceRole members (e.g. alice@company.com) to view unmasked values
 ```
 
 ### B. Row-Level Security (RLS)
@@ -39,49 +86,6 @@ GO
 -- Step 3: App sets TenantID on the connection before querying
 EXEC sp_set_session_context @key = N'TenantID', @value = 42;
 SELECT * FROM dbo.Orders; -- Returns only TenantID = 42 rows automatically
-```
-
----
-
-## 2. Roles, Entra ID & Least Privilege
-
-### A. Entra ID User / Managed Identity (`FROM EXTERNAL PROVIDER`)
-Create passwordless contained database users directly from Microsoft Entra ID (users, groups, or app Managed Identities) without needing a `master` SQL login.
-
-```sql
--- Create a contained DB user for an Entra ID Group or Managed Identity
-CREATE USER [sg-data-analysts] FROM EXTERNAL PROVIDER;
-CREATE USER [my-web-app-msi] FROM EXTERNAL PROVIDER;
-```
-
-### B. Built-in vs. Custom Roles (`CREATE ROLE`, `ALTER ROLE`)
-Assign broad built-in roles like `db_datareader` for analysts, or create a custom role for applications so permissions stay tightly scoped.
-
-```sql
--- Built-in role: give analyst group read-only access to all tables
-ALTER ROLE db_datareader ADD MEMBER [sg-data-analysts];
-
--- Custom role: create a dedicated role for the web app
-CREATE ROLE WebAppRole;
-ALTER ROLE WebAppRole ADD MEMBER [my-web-app-msi];
-```
-
-### C. Least Privilege (`GRANT EXECUTE` + `DENY` Table CRUD)
-Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak (`DENY` always overrides `GRANT`).
-
-```sql
--- App can run a stored procedure, but cannot touch the underlying table
-GRANT EXECUTE ON dbo.usp_PlaceOrder TO WebAppRole;
-DENY SELECT, INSERT, UPDATE, DELETE ON dbo.Orders TO WebAppRole;
-```
-
-### D. Outbound Managed Identity Credential
-For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts.
-
-```sql
--- Allows SQL to call Azure OpenAI without hardcoded keys
-CREATE DATABASE SCOPED CREDENTIAL [https://azure.com]
-WITH IDENTITY = 'Managed Identity';
 ```
 
 ---

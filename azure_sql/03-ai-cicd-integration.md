@@ -1,6 +1,6 @@
 # DP-800 AI, DevOps & Integration — Code Syntax Reference
 
-*(Theory & conceptual notes live in [`repo1/azure/sql_db/03-ai-cicd-integration.md`](https://github.com/cser97/repo1/blob/main/azure/sql_db/03-ai-cicd-integration.md).)*
+*(Theory & conceptual notes live in [`repo1/azure/azure_sql/03-ai-cicd-integration.md`](https://github.com/cser97/repo1/blob/main/azure/azure_sql/03-ai-cicd-integration.md).)*
 
 ---
 
