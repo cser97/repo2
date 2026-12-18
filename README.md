@@ -5,7 +5,6 @@
 [![Databricks](https://img.shields.io/badge/Azure%20Databricks-Unity%20Catalog%20%7C%20Delta-orange.svg)](databricks/01_adb_unity_catalog_and_ingestion.md)
 [![Fabric](https://img.shields.io/badge/Microsoft%20Fabric-Delta%20Lake%20%7C%20PySpark-0078D4.svg)](fabric/01_fabric_ddl_and_ingestion.md)
 [![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20%7C%20Vertex%20AI-4285F4.svg)](gemini/01_gemini_core_sdk_syntax.md)
-[![Azure SQL](https://img.shields.io/badge/Azure%20SQL-T--SQL%20%7C%20Vector%20AI-0078D4.svg)](azure_sql/01-core-t-sql.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 An enterprise-grade, 100% comprehensive **Production Code Syntax & Quick Revision Guide** 
@@ -64,10 +63,6 @@ flowchart TD
         G4 --> G5["05: BigQuery Vector Search"]
     end
 
-    subgraph Track6["☁️ Azure SQL & T-SQL AI Track"]
-        A1["01: Core T-SQL & Tables"] --> A2["02: Security & Performance"]
-        A2 --> A3["03: Vector AI, DiskANN & CI/CD"]
-    end
     subgraph Track7["🧠 AI Engineering Syntax Track"]
         AI1["01: Ingestion & Chunking"] --> AI2["02: Embeddings & Vector Indexes"]
         AI2 --> AI3["03: Hybrid Search"]
@@ -133,11 +128,6 @@ repo2/
 │   ├── gcp_foundations_qna.md                     # ❓ GCP Foundations Q&A
 │   ├── README.md                                  # 📖 Track Architecture & Getting Started Guide
 │   └── archive/                                   # Raw .ipynb archive
-│
-├── azure_sql/
-│   ├── 01-core-t-sql.md                           # ☁️ Guide 1: Temporal, Ledger, Graph, JSON & T-SQL
-│   ├── 02-security-performance.md                 # ☁️ Guide 2: RLS/DDM, Parameter Sniffing, Columnstore
-│   └── 03-ai-cicd-integration.md                  # ☁️ Guide 3: VECTOR, DiskANN, Hybrid Search & CI/CD
 │
 ├── ai/
 │   ├── 01_ingestion_and_chunking.md               # 🧠 Guide 1: Cleaning, PII, Tokens & Chunking
@@ -250,19 +240,7 @@ Step-by-step guides covering Google GenAI SDK patterns, multimodal prompt engine
 
 ---
 
-## ☁️ 6. Azure SQL & T-SQL AI Curriculum (`azure_sql/`)
-
-Covers Azure SQL Database & SQL Server T-SQL internals, security, performance tuning, `.dacpac` CI/CD, and native Vector/RAG workflows.
-
-| Guide | Focus Area | Key Concepts Demonstrated |
-| :--- | :--- | :--- |
-| **`01-core-t-sql.md`** | **Core T-SQL & Table Types** | Temporal, Ledger, Graph, In-Memory & External tables, `IDENTITY` vs `SEQUENCE`, CTEs/Windows, and native JSON handling. |
-| **`02-security-performance.md`** | **Security & Performance** | RLS, DDM, Always Encrypted, Least Privilege, Parameter Sniffing, Isolation Levels/Deadlocks, Columnstore, and Partitioning. |
-| **`03-ai-cicd-integration.md`** | **Vector AI, RAG & CI/CD** | SDK-style SQL projects (`.dacpac`), Change Tracking vs CDC, `VECTOR` + DiskANN + Hybrid Search (RRF), `AI_GENERATE_CHUNKS`, `sp_invoke_external_rest_endpoint`, DAB & SQL MCP Server. |
-
----
-
-## 🧠 7. AI Engineering Code & Syntax Curriculum (`ai/`)
+## 🧠 6. AI Engineering Code & Syntax Curriculum (`ai/`)
 
 Copy-pasteable syntax distilled from `Projectx/agentic-ai-playbook/` and `AI/notes/` (`T1–T13`), paired 1-to-1 with `repo1/ai_engineering/`. The sequence follows the implementation flow from document preparation through retrieval, RAG, and serving.
 
