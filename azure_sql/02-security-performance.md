@@ -43,10 +43,31 @@ SELECT * FROM dbo.Orders; -- Returns only TenantID = 42 rows automatically
 
 ---
 
-## 2. Least Privilege Permissions & Managed Identity
+## 2. Roles, Entra ID & Least Privilege
 
-### A. Least Privilege (`GRANT EXECUTE` + `DENY` Table CRUD)
-Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak.
+### A. Entra ID User / Managed Identity (`FROM EXTERNAL PROVIDER`)
+Create passwordless contained database users directly from Microsoft Entra ID (users, groups, or app Managed Identities) without needing a `master` SQL login.
+
+```sql
+-- Create a contained DB user for an Entra ID Group or Managed Identity
+CREATE USER [sg-data-analysts] FROM EXTERNAL PROVIDER;
+CREATE USER [my-web-app-msi] FROM EXTERNAL PROVIDER;
+```
+
+### B. Built-in vs. Custom Roles (`CREATE ROLE`, `ALTER ROLE`)
+Assign broad built-in roles like `db_datareader` for analysts, or create a custom role for applications so permissions stay tightly scoped.
+
+```sql
+-- Built-in role: give analyst group read-only access to all tables
+ALTER ROLE db_datareader ADD MEMBER [sg-data-analysts];
+
+-- Custom role: create a dedicated role for the web app
+CREATE ROLE WebAppRole;
+ALTER ROLE WebAppRole ADD MEMBER [my-web-app-msi];
+```
+
+### C. Least Privilege (`GRANT EXECUTE` + `DENY` Table CRUD)
+Follow least privilege by granting app roles `EXECUTE` on stored procedures while explicitly denying direct CRUD access to raw tables, limiting blast radius if app credentials leak (`DENY` always overrides `GRANT`).
 
 ```sql
 -- App can run a stored procedure, but cannot touch the underlying table
@@ -54,7 +75,7 @@ GRANT EXECUTE ON dbo.usp_PlaceOrder TO WebAppRole;
 DENY SELECT, INSERT, UPDATE, DELETE ON dbo.Orders TO WebAppRole;
 ```
 
-### B. Managed Identity Credential
+### D. Outbound Managed Identity Credential
 For outbound integrations like Azure OpenAI, a `DATABASE SCOPED CREDENTIAL` using `Managed Identity` eliminates hardcoded API keys and secrets inside T-SQL scripts.
 
 ```sql
