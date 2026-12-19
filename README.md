@@ -3,7 +3,6 @@
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![SQL](https://img.shields.io/badge/SQL-ANSI%20%7C%20DuckDB-yellow.svg)](sql/01_ddl_dml_and_indexing.md)
 [![Databricks](https://img.shields.io/badge/Azure%20Databricks-Unity%20Catalog%20%7C%20Delta-orange.svg)](databricks/01_adb_unity_catalog_and_ingestion.md)
-[![Fabric](https://img.shields.io/badge/Microsoft%20Fabric-Delta%20Lake%20%7C%20PySpark-0078D4.svg)](fabric/01_fabric_ddl_and_ingestion.md)
 [![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20%7C%20Vertex%20AI-4285F4.svg)](gemini/01_gemini_core_sdk_syntax.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
@@ -19,8 +18,7 @@ immediate syntax reference without requiring live cloud compute or interactive k
   vectorized Pandas pipelines, PySpark MLlib features, and distributed NLP.
 * **Azure Databricks (ADB) Syntax**: Unity Catalog 3-level DDL, Auto Loader, Liquid Clustering, 
   AQE tuning, Lakeflow SDP/DLT, RAG indexing, PEFT/LoRA fine-tuning, and Multi-Agent serving.
-* **Microsoft Fabric Syntax**: Liquid Clustering, SCD Type 1 & 2 historical MERGE, CDC streams, 
-  V-Order optimization, `mssparkutils`, and OneLake high concurrency.
+* **Microsoft Fabric Syntax**: Moved into inline collapsible drill-downs inside [`repo1/azure/fabric/`](https://github.com/cser97/repo1/tree/main/azure/fabric).
 * **Gemini & GenAI Syntax**: Multi-constraint prompts, multimodal vision, structured JSON schemas, 
   function calling tools, and BigQuery vector search SQL.
 
@@ -37,13 +35,6 @@ flowchart TD
         P2 --> P3["03: Concurrency, IO & Regex"]
         P3 --> P4["04: Vectorized Pandas Pipelines"]
         P4 --> P5["05: NLP & Text Processing"]
-    end
-
-    subgraph Track3["🔷 Microsoft Fabric & Delta Lake Track"]
-        F1["01: Liquid Clustering & Ingestion"] --> F2["02: SCD Type 2 & CDC Streams"]
-        F2 --> F3["03: V-Order, Vacuum & RLS/DDM"]
-        F3 --> F4["04: mssparkutils & Concurrency"]
-        F4 --> F5["05: Semantic Link & OneLake"]
     end
 
     subgraph Track4["🧱 Azure Databricks (ADB) Track"]
@@ -93,15 +84,6 @@ repo2/
 │   ├── 03_io_concurrency_and_regex.md             # 🐍 Guide 3: Context Managers, Threads, Pathlib, Regex
 │   ├── 04_pandas_for_data_engineering.md          # 🐍 Guide 4: Ingestion, Missing Data, Typing, Joins
 │   ├── 05_nlp_and_text_processing.md              # 🐍 Guide 5: Distributed NLP, Arrow UDFs, HF & ROUGE
-│   └── archive/                                   # Raw .ipynb archive
-│
-├── fabric/
-│   ├── 01_fabric_ddl_and_ingestion.md             # 🔷 Guide 1: Liquid Clustering, Constraints, Auto Loader
-│   ├── 02_fabric_transformations_scd_and_cdc.md   # 🔷 Guide 2: CTEs, Quarantining, SCD Type 1 & 2, CDC
-│   ├── 03_fabric_delta_tuning_and_governance.md   # 🔷 Guide 3: Explain Plans, Time Travel, V-Order, RLS
-│   ├── 04_fabric_runtime_orchestration_and_utilities.md # 🔷 Guide 4: %%configure, mssparkutils, High Concurrency
-│   ├── 05_fabric_semantic_link_onelake_and_realtime.md  # 🔷 Guide 5: Semantic Link, Shortcuts & Sizing
-│   ├── fabric_production_code_syntax.md           # 📋 Master Microsoft Fabric Production Code Syntax Reference
 │   └── archive/                                   # Raw .ipynb archive
 │
 ├── databricks/
@@ -182,21 +164,9 @@ Pandas pipelines, and distributed text engineering.
 
 ---
 
-## 🔷 3. Microsoft Fabric Production Curriculum (`fabric/`)
+## 🔷 3. Microsoft Fabric Production Curriculum (Moved to `repo1`)
 
-Extracted directly from real-world enterprise engineering projects and production pipelines.
-
-| Notebook | Focus Area | Key Concepts Demonstrated |
-| :--- | :--- | :--- |
-| **`01_fabric_ddl_and_ingestion.md`** | **DDL, Clustering & Ingestion** | Liquid Clustering (`CLUSTER BY`), unenforced PK/FK hints, Warehouse `IDENTITY`, `COPY INTO`, Auto Loader stream-batch, and watermarking. |
-| **`02_fabric_transformations_scd_and_cdc.md`** | **Transformations, SCD & CDC** | CTE aggregations, Windowed Deduplication, Dead-Letter Quarantining, SCD Type 1 & 2 Two-Step architecture, and Change Data Feed. |
-| **`03_fabric_delta_tuning_and_governance.md`** | **Performance & Governance** | Execution Plan inspection (`explain(True)`), Time Travel, Disaster Recovery (`RESTORE TABLE`), V-Order optimization, and Row-Level Security (RLS). |
-| **`04_fabric_runtime_orchestration_and_utilities.md`** | **mssparkutils & Orchestration** | Sizing via `%%configure`, runtime Spark tuning (AQE, skew join), ABFSS paths, OneLake fast copy (`fastcp`), and dynamic temp views. |
-| **`05_fabric_semantic_link_onelake_and_realtime.md`** | **Semantic Link & OneLake Shortcuts** | Semantic Link (`sempy.fabric`), Best Practice Analyzer (BPA), Direct Lake cache warming (`sempy_labs`), OneLake shortcuts, and engine decision matrix. |
-
-> 📋 **Comprehensive Quick Reference**:
-> See [`fabric/fabric_production_code_syntax.md`](fabric/fabric_production_code_syntax.md)
-> for the master Fabric production code syntax reference.
+All Microsoft Fabric syntax guides now live inline inside collapsible drill-down sections in [`repo1/azure/fabric/`](https://github.com/cser97/repo1/tree/main/azure/fabric) (`04`, `06`–`09`).
 
 ---
 
