@@ -11,7 +11,7 @@ devops/example1/adf-devops-cicd/
 ├── adf/                          # ADF source files committed to Git
 ├── build/adf-ci.yml              # Validate source and publish ARM artifact
 ├── deploy/adf-cd.yml             # Deploy the artifact to dev, then prod
-├── docs/                         # Azure DevOps setup instructions
+├── setup_guide/                  # Azure DevOps setup instructions
 ├── package.json                  # ADF Utilities dependency
 └── sql/create-customers-table.sql
 ```
@@ -24,12 +24,12 @@ devops/example1/adf-devops-cicd/
 4. After dev succeeds, Azure DevOps waits for the approval configured on
    `adf-prod`, then deploys the same artifact to the prod factory.
 
-See the [Mermaid flow diagram](docs/adf-devops-cicd-flow.md).
+See the [Mermaid flow diagram](setup_guide/adf-devops-cicd-flow.md).
 The CD pipeline and its Azure DevOps setup are documented here:
 
-1. [Create the ADF-CI and ADF-CD pipelines](docs/01-azure-devops-pipeline-setup.md)
-2. [Create service connections and variable groups](docs/02-service-connections-and-variable-groups.md)
-3. [Configure factory identities and data permissions](docs/03-data-access-and-identities.md)
+1. [Create the ADF-CI and ADF-CD pipelines](setup_guide/01-azure-devops-pipeline-setup.md)
+2. [Create service connections and variable groups](setup_guide/02-service-connections-and-variable-groups.md)
+3. [Configure factory identities and data permissions](setup_guide/03-data-access-and-identities.md)
 
 ## ADF sample setup
 
