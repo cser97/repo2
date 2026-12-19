@@ -41,16 +41,6 @@ flowchart TD
         G3 --> G4["04: Chat & Cloud Run"]
         G4 --> G5["05: BigQuery Vector Search"]
     end
-
-    subgraph Track7["🧠 AI Engineering Syntax Track"]
-        AI1["01: Ingestion & Chunking"] --> AI2["02: Embeddings & Vector Indexes"]
-        AI2 --> AI3["03: Hybrid Search"]
-        AI3 --> AI4["04: Prompts, JSON & Tools"]
-        AI4 --> AI5["05: RAG Patterns & Citations"]
-        AI5 --> AI6["06: Agents & MCP"]
-        AI6 --> AI7["07: Memory & Guardrails"]
-        AI7 --> AI8["08: Serving, LoRA & Evals"]
-    end
 ```
 
 ---
@@ -84,17 +74,6 @@ repo2/
 │   ├── gcp_foundations_qna.md                     # ❓ GCP Foundations Q&A
 │   ├── README.md                                  # 📖 Track Architecture & Getting Started Guide
 │   └── archive/                                   # Raw .ipynb archive
-│
-├── ai/
-│   ├── 01_ingestion_and_chunking.md               # 🧠 Guide 1: Cleaning, PII, Tokens & Chunking
-│   ├── 02_embeddings_and_vector_indexes.md        # 🧠 Guide 2: Gemini Embeddings, Cosine, FAISS & Chroma
-│   ├── 03_hybrid_search.md                        # 🧠 Guide 3: BM25, Dense Search & RRF
-│   ├── 04_prompts_structured_outputs_and_tools.md # 🧠 Guide 4: Gemini Roles, Pydantic JSON & Tool Calling
-│   ├── 05_rag_patterns_and_citations.md           # 🧠 Guide 5: Naive, Advanced, CRAG, Self-RAG, Adaptive & GraphRAG
-│   ├── 06_agents_react_multiagent_and_mcp.md      # 🧠 Guide 6: ReAct Loop, Supervisor Handoffs & FastMCP
-│   ├── 07_memory_guardrails_caching_and_routing.md # 🧠 Guide 7: sqlglot AST Guardrails, Memory, Cache & 429 Retry
-│   ├── 08_serving_ollama_finetuning_and_evals.md  # 🧠 Guide 8: Ollama, FastAPI SSE, LoRA/QLoRA & RAG Triad
-│   └── README.md                                  # 📖 AI Syntax Index (pairs 1:1 with repo1/ai_engineering/)
 │
 ├── devops/
 │   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
@@ -164,20 +143,9 @@ Step-by-step guides covering Google GenAI SDK patterns, multimodal prompt engine
 
 ---
 
-## 🧠 6. AI Engineering Code & Syntax Curriculum (`ai/`)
+## 🧠 6. AI Engineering Code & Syntax Curriculum (Moved to `repo1`)
 
-Copy-pasteable syntax distilled from `Projectx/agentic-ai-playbook/` and `AI/notes/` (`T1–T13`), paired 1-to-1 with `repo1/ai_engineering/`. The sequence follows the implementation flow from document preparation through retrieval, RAG, and serving.
-
-| Guide | Focus Area | Key Concepts Demonstrated |
-| :--- | :--- | :--- |
-| **`01_ingestion_and_chunking.md`** | **Ingestion & Chunking (`T1–T2`)** | Unicode cleaning, PII masking, `tiktoken`, and fixed/section chunking. |
-| **`02_embeddings_and_vector_indexes.md`** | **Embeddings & Indexes (`T3–T4`)** | Gemini embeddings, cosine similarity, FAISS and Chroma vector indexes. |
-| **`03_hybrid_search.md`** | **Lexical & Hybrid Search (`T5`)** | BM25 scoring, dense results, and Reciprocal Rank Fusion. |
-| **`04_prompts_structured_outputs_and_tools.md`** | **Prompts & Structured JSON (`T6`)** | `google-genai` roles/hyperparameters, Pydantic `response_schema`, function calling & Few-Shot/CoT template. |
-| **`05_rag_patterns_and_citations.md`** | **RAG Patterns (`T7`)** | Grounded context prompt, Query-Transform, CRAG, Self-RAG, Adaptive Router, lightweight GraphRAG & citation validation. |
-| **`06_agents_react_multiagent_and_mcp.md`** | **Agents & MCP (`T8`)** | Tool registry, bounded ReAct loop (`max_steps`), Supervisor/Worker handoffs & minimal `FastMCP` server. |
-| **`07_memory_guardrails_caching_and_routing.md`** | **Guardrails & Resilience (`T8, T12`)** | `sqlglot` read-only AST validator, sliding window memory, semantic cache, 429 backoff+jitter & model router. |
-| **`08_serving_ollama_finetuning_and_evals.md`** | **Serving, LoRA & Evals (`T9–T11, T13`)** | Ollama CLI/HTTP, FastAPI SSE streaming, `PEFT`/QLoRA setup, RAG Triad metrics & Docker vLLM command. |
+All 8 AI Engineering syntax guides now live inline inside collapsible drill-down sections in [`repo1/ai_engineering/`](https://github.com/cser97/repo1/tree/main/ai_engineering) (`01`–`07`).
 
 ---
 
