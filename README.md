@@ -1,7 +1,7 @@
 # 🚀 Modern Data Engineering: SQL, Python, Databricks & Microsoft Fabric Playbook
 
-[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
-[![SQL](https://img.shields.io/badge/SQL-ANSI%20%7C%20DuckDB-yellow.svg)](sql/01_ddl_dml_and_indexing.md)
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://github.com/cser97/repo1/tree/main/python)
+[![SQL](https://img.shields.io/badge/SQL-ANSI%20%7C%20DuckDB-yellow.svg)](https://github.com/cser97/repo1/tree/main/sql)
 [![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini%20%7C%20Vertex%20AI-4285F4.svg)](gemini/01_gemini_core_sdk_syntax.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
@@ -11,10 +11,8 @@ copy-pasteable syntaxes across modern data platforms. Every guide is presented i
 lightweight Markdown (`.md`) format—designed for zero-friction reading, architectural study, and 
 immediate syntax reference without requiring live cloud compute or interactive kernel runtimes:
 
-* **Master SQL Syntax**: Basic DDL/DML, 6 index types, DuckDB analytical patterns, `QUALIFY`, 
-  `PIVOT`, and Lakehouse `MERGE INTO`.
-* **Python for Data Engineering Syntax**: Generators, regex sanitization, context managers, 
-  vectorized Pandas pipelines, PySpark MLlib features, and distributed NLP.
+* **Master SQL Syntax**: Moved to [`repo1/sql/`](https://github.com/cser97/repo1/tree/main/sql).
+* **Python for Data Engineering Syntax**: Moved to [`repo1/python/`](https://github.com/cser97/repo1/tree/main/python).
 * **Azure Databricks (ADB) Syntax**: Moved into inline collapsible drill-downs inside [`repo1/azure/databricks/`](https://github.com/cser97/repo1/tree/main/azure/databricks).
 * **Microsoft Fabric Syntax**: Moved into inline collapsible drill-downs inside [`repo1/azure/fabric/`](https://github.com/cser97/repo1/tree/main/azure/fabric).
 * **Gemini & GenAI Syntax**: Multi-constraint prompts, multimodal vision, structured JSON schemas, 
@@ -22,19 +20,6 @@ immediate syntax reference without requiring live cloud compute or interactive k
 
 ```mermaid
 flowchart TD
-    subgraph Track1["🗄️ Master SQL Track"]
-        S1["01: DDL & 6 Index Types"] --> S2["02: DQL, Joins & Aggs"]
-        S2 --> S3["03: Window Functions & CTEs"]
-        S3 --> S4["04: DuckDB & Lakehouse SQL"]
-    end
-
-    subgraph Track2["🐍 Python for Data Engineering Track"]
-        P1["01: Types & Comprehensions"] --> P2["02: Loops, Args & Exceptions"]
-        P2 --> P3["03: Concurrency, IO & Regex"]
-        P3 --> P4["04: Vectorized Pandas Pipelines"]
-        P4 --> P5["05: NLP & Text Processing"]
-    end
-
     subgraph Track5["🤖 Gemini & GenAI Track"]
         G1["01: Core SDK & Prompts"] --> G2["02: Multimodal & Tools"]
         G2 --> G3["03: Structured JSON & SFT"]
@@ -49,21 +34,6 @@ flowchart TD
 
 ```
 repo2/
-├── sql/
-│   ├── 01_ddl_dml_and_indexing.md                 # 🗄️ Guide 1: DDL, Constraints, 6 Indexes, DML & Upsert
-│   ├── 02_queries_joins_aggregations.md           # 🗄️ Guide 2: DQL, Operators, Math/Date, Joins & Sets
-│   ├── 03_subqueries_ctes_window_functions.md     # 🗄️ Guide 3: Subqueries, Chained CTEs, Windows, TCL
-│   ├── 04_lakehouse_duckdb_patterns.md            # 🗄️ Guide 4: Query Plans, DuckDB, QUALIFY, MERGE INTO
-│   └── archive/                                   # Raw .ipynb archive
-│
-├── python/
-│   ├── 01_core_syntax_and_structures.md           # 🐍 Guide 1: Types, Walrus, Collections, Comprehensions
-│   ├── 02_control_flow_and_functions.md           # 🐍 Guide 2: Loops, *args/**kwargs, Lambdas, Exceptions
-│   ├── 03_io_concurrency_and_regex.md             # 🐍 Guide 3: Context Managers, Threads, Pathlib, Regex
-│   ├── 04_pandas_for_data_engineering.md          # 🐍 Guide 4: Ingestion, Missing Data, Typing, Joins
-│   ├── 05_nlp_and_text_processing.md              # 🐍 Guide 5: Distributed NLP, Arrow UDFs, HF & ROUGE
-│   └── archive/                                   # Raw .ipynb archive
-│
 ├── gemini/
 │   ├── 01_gemini_core_sdk_syntax.md               # 🤖 Guide 1: Dual Auth, Streaming, Zero/Few-Shot, Hyperparams
 │   ├── 02_gemini_multimodal_and_tools_syntax.md   # 🤖 Guide 2: Vision Analysis, Grounding, Code Execution
@@ -88,32 +58,15 @@ repo2/
 
 ---
 
-## 🗄️ 1. Master SQL Curriculum (`sql/`)
+## 🗄️ 1. Master SQL Curriculum (Moved to `repo1`)
 
-A complete, self-contained SQL curriculum utilizing Python's built-in **in-memory SQLite** engine and 
-high-performance **DuckDB** for analytical warehouse patterns.
-
-| Notebook | Focus Area | Key Concepts Demonstrated |
-| :--- | :--- | :--- |
-| **`01_ddl_dml_and_indexing.md`** | **DDL, Constraints & Indexes** | `CREATE TABLE`, `PRIMARY KEY`, `NOT NULL`, `CHECK`, Foreign Keys, Generated Columns, 6 Index Types, and Upsert (`ON CONFLICT`). |
-| **`02_queries_joins_aggregations.md`** | **DQL, Aggregations & Joins** | `SELECT`, `DISTINCT`, Pattern Matching, `COALESCE`, date arithmetic, `GROUP BY`, `HAVING`, Joins, and Set Operations (`UNION`, `EXCEPT`). |
-| **`03_subqueries_ctes_window_functions.md`** | **Subqueries, CTEs & Windows** | Scalar/correlated subqueries, Chained CTEs, Recursive sequence generators, Windows (`ROW_NUMBER`, `RANK`, `LAG`, `LEAD`), and Transactions. |
-| **`04_lakehouse_duckdb_patterns.md`** | **Lakehouse & DuckDB** | Query plans, `COUNT(DISTINCT)`, `QUALIFY`, `PIVOT`/`UNPIVOT`, `ROLLUP`, `LAST_VALUE` frame trap, and SCD-1 `MERGE INTO`. |
+All 4 SQL syntax guides now live in [`repo1/sql/`](https://github.com/cser97/repo1/tree/main/sql).
 
 ---
 
-## 🐍 2. Python for Data Engineering Curriculum (`python/`)
+## 🐍 2. Python for Data Engineering Curriculum (Moved to `repo1`)
 
-Focuses on high-performance data ingestion, string parsing, concurrency,
-Pandas pipelines, and distributed text engineering.
-
-| Notebook | Focus Area | Key Concepts Demonstrated |
-| :--- | :--- | :--- |
-| **`01_core_syntax_and_structures.md`** | **Syntax & Core Collections** | Primitive types, type casting, walrus operator (`:=`), NamedTuples, Dictionaries, Sets, and Comprehensions. |
-| **`02_control_flow_and_functions.md`** | **Control Flow & Functions** | Loops, Structural Pattern Matching (`match / case`), `*args/**kwargs`, lambdas, type hints, and custom exceptions. |
-| **`03_io_concurrency_and_regex.md`** | **I/O, Concurrency & Regex** | Context managers, `ThreadPoolExecutor`, `asyncio`, `pathlib.Path`, JSON serialization, and Advanced Regex (`re`). |
-| **`04_pandas_for_data_engineering.md`** | **Pandas for DE Pipelines** | Ingestion, handling missing data, type coercion, vectorized `.str` ops, DateTime parsing, and relational merges. |
-| **`05_nlp_and_text_processing.md`** | **Distributed NLP & Text Pipelines** | PySpark MLlib (`RegexTokenizer`, `StopWordsRemover`, `HashingTF`, `IDF`, `Word2Vec`), Arrow Pandas UDFs, and BLEU/ROUGE metrics. |
+All 5 Python syntax guides now live in [`repo1/python/`](https://github.com/cser97/repo1/tree/main/python).
 
 ---
 
