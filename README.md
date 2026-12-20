@@ -93,6 +93,7 @@ Step-by-step guides covering Google GenAI SDK patterns, multimodal prompt engine
 | **`03_gemini_structured_outputs_and_json_syntax.md`** | **Structured Outputs & Functions** | Pydantic model response schemas, Domain Enums, entity extraction from dirty logs, and function calling tools. |
 | **`04_gemini_chat_and_streaming_apps_syntax.md`** | **Chat Sessions & Cloud Run** | Multi-turn chat sessions, Streamlit reactive token streaming (`st.write_stream`), Docker containerization, and Cloud Run deployment. |
 | **`05_bigquery_vector_search_and_ml_syntax.md`** | **BigQuery AI/ML & Vector Search** | Object Tables DDL, remote embedding models, batch embeddings, and cross-modal `VECTOR_SEARCH` SQL. |
+| **`06_google_adk_mcp_and_a2a_guide.md`** | **Google ADK, MCP & A2A** | Code-first ADK vs. Agentspace, MCP (tools) vs. A2A (`agent.json`), AgentOps evals, and current `google-genai` SDK. |
 
 ---
 
