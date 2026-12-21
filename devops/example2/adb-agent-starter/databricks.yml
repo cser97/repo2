@@ -1,0 +1,24 @@
+bundle:
+  name: adb_agent_starter
+
+resources:
+  jobs:
+    transform_customers_job:
+      name: "[${bundle.target}] transform_customers_job"
+      tasks:
+        - task_key: run_transform
+          spark_python_task:
+            python_file: ./src/transform_customers.py
+          existing_cluster_id: ${var.dev_cluster_id}
+
+variables:
+  dev_cluster_id:
+    description: Existing dev/test cluster ID (do not use a prod cluster)
+    default: "REPLACE_WITH_DEV_CLUSTER_ID"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://REPLACE_WITH_DEV_WORKSPACE.azuredatabricks.net

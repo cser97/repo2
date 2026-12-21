@@ -52,7 +52,8 @@ repo2/
 │   └── archive/                                   # Raw .ipynb archive
 │
 ├── devops/
-│   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
+│   ├── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
+│   └── example2/adb-agent-starter/                # Azure Databricks Agent starter (DAB, pytest, Copilot guardrails)
 │
 ├── voice_companion_agent/
 │   ├── README.md                                  # 🎙️ Voice Companion Agent Guide
