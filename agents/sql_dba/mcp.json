@@ -1,0 +1,19 @@
+{
+  "inputs": [
+    {
+      "id": "sql_conn",
+      "type": "promptString",
+      "description": "Azure SQL Database ODBC connection string",
+      "password": true
+    }
+  ],
+  "servers": {
+    "azure-sql-dba": {
+      "command": "python",
+      "args": ["agents/sql_dba/sql_mcp_server.py"],
+      "env": {
+        "SQL_CONNECTION_STRING": "${input:sql_conn}"
+      }
+    }
+  }
+}
