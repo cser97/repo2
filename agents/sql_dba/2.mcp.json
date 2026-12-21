@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "azure-sql-dba": {
+      "command": "npx",
+      "args": ["-y", "<azure-sql-mcp-package>"],
+      "env": {
+        "SQL_CONNECTION_STRING": "Driver={ODBC Driver 18 for SQL Server};Server=tcp:<your-server>.database.windows.net,1433;Database=<your-db>;Authentication=ActiveDirectoryInteractive;Encrypt=yes;"
+      }
+    }
+  }
+}
