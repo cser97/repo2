@@ -25,6 +25,7 @@ flowchart TD
         G2 --> G3["03: Structured JSON & SFT"]
         G3 --> G4["04: Chat & Cloud Run"]
         G4 --> G5["05: BigQuery Vector Search"]
+        G5 --> G6["06: Google ADK, MCP & A2A"]
     end
 ```
 
@@ -34,12 +35,17 @@ flowchart TD
 
 ```
 repo2/
+├── agents/
+│   ├── README.md                                  # 🤖 AI Agents Overview, Core Components & Design Guide
+│   └── 1.adb_agent.md                             # 🧱 Azure Databricks AI Agent Example Workflow
+│
 ├── gemini/
 │   ├── 01_gemini_core_sdk_syntax.md               # 🤖 Guide 1: Dual Auth, Streaming, Zero/Few-Shot, Hyperparams
 │   ├── 02_gemini_multimodal_and_tools_syntax.md   # 🤖 Guide 2: Vision Analysis, Grounding, Code Execution
 │   ├── 03_gemini_structured_outputs_and_json_syntax.md # 🤖 Guide 3: Pydantic Schemas, Enums, Function Calling
 │   ├── 04_gemini_chat_and_streaming_apps_syntax.md     # 🤖 Guide 4: Stateful Chat, Streamlit Streaming, Docker
 │   ├── 05_bigquery_vector_search_and_ml_syntax.md # 🤖 Guide 5: Object Tables, Embeddings, VECTOR_SEARCH
+│   ├── 06_google_adk_mcp_and_a2a_guide.md         # 🤖 Guide 6: Google ADK, MCP & A2A Protocols
 │   ├── GCP_PORTAL_HANDS_ON_PROCEDURES.md          # 📋 Complete GCP Web Console Guide (APIs, IAM, BigQuery)
 │   ├── gcp_foundations_qna.md                     # ❓ GCP Foundations Q&A
 │   ├── README.md                                  # 📖 Track Architecture & Getting Started Guide
@@ -48,8 +54,14 @@ repo2/
 ├── devops/
 │   └── example1/adf-devops-cicd/                  # Azure Data Factory ADLS Gen2 → Azure SQL CI/CD starter (visual guides in repo1)
 │
+├── voice_companion_agent/
+│   ├── README.md                                  # 🎙️ Voice Companion Agent Guide
+│   ├── launch_voice_session.bat                   # Windows launcher batch script
+│   └── voice_session.ps1                          # PowerShell voice session script
+│
 ├── .agents/
 │   └── skills/
+│       ├── mermaid-visual-learning/               # 📊 Mermaid Visual Learning Skill
 │       └── shivam-svg-graphics/
 │           └── SKILL.md                           # 🎨 SVG & Visual Diagram Reference Skill
 ├── .gitignore                                     # Clean git exclusions
@@ -100,6 +112,21 @@ Step-by-step guides covering Google GenAI SDK patterns, multimodal prompt engine
 ## 🧠 6. AI Engineering Code & Syntax Curriculum (Moved to `repo1`)
 
 All 8 AI Engineering syntax guides now live inline inside collapsible drill-down sections in [`repo1/ai_engineering/`](https://github.com/cser97/repo1/tree/main/ai_engineering) (`01`–`07`).
+
+---
+
+## 🕹️ 7. AI Agents (`agents/`)
+
+Conceptual overview and real-world agent workflow examples.
+
+- [`agents/README.md`](agents/README.md) — AI Agents overview, core components, loop (`Plan -> Act -> Observe -> Correct`), and design principles.
+- [`agents/1.adb_agent.md`](agents/1.adb_agent.md) — Azure Databricks AI Agent example workflow with VS Code, GitHub Copilot, and Azure DevOps.
+
+---
+
+## 🎙️ 8. Voice Companion Agent (`voice_companion_agent/`)
+
+Windows launcher and PowerShell scripts for a voice companion session — see [`voice_companion_agent/README.md`](voice_companion_agent/README.md).
 
 ---
 
