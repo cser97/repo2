@@ -1,8 +1,8 @@
 # SQL DBA — Azure SQL MCP Server Example
 
-This folder contains **example / reference files** showing how to connect an AI Coding Agent in VS Code to **Azure SQL Database** using an **MCP (Model Context Protocol) server** (see [3.sql_dq_agent.md](../3.sql_dq_agent.md)).
+This folder contains **reference / explanation files only** (not a live deployment or GitHub Actions setup) showing how to connect a **VS Code / GitHub Copilot agent** to **Azure SQL Database** using an **MCP (Model Context Protocol) server** (see [3.sql_dq_agent.md](../3.sql_dq_agent.md)).
 
-> These are reference examples only — copy `mcp.json` to `.vscode/mcp.json` if you want VS Code to load it in a real project.
+> **Non-production reference:** Do **not** point these example files at production with write access. The sample tool (`check_duplicates`) is strictly **read-only**, and `mcp.json` is an example template rather than an active `.vscode/mcp.json` file.
 
 ## Files
 
