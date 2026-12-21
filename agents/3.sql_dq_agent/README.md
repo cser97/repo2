@@ -1,4 +1,4 @@
-# SQL DBA — Azure SQL MCP Server Example
+# Azure SQL DQ Agent — MCP Server Examples
 
 This folder contains **simple reference files** (not a live deployment or GitHub Actions setup) showing how to connect a **VS Code / GitHub Copilot agent** to **Azure SQL Database** using an **MCP (Model Context Protocol) server**.
 
