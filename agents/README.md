@@ -66,3 +66,12 @@ flowchart TD
 - Log actions and observations for debugging and auditing.
 - Verify results independently when they may affect production systems.
 - Ask for human confirmation for high-impact or irreversible actions.
+
+## Agent Examples Index
+
+| # | Example | Category | Key Tools |
+| --- | --- | --- | --- |
+| 1 | [`1.adb_agent.md`](1.adb_agent.md) | Azure Databricks engineering | VS Code, GitHub Copilot, Databricks Extension/CLI, Azure DevOps |
+| 2 | [`2.adf_cicd_agent.md`](2.adf_cicd_agent.md) | ADF & DevOps CI/CD triage | Azure Data Factory, Azure DevOps, Git, ARM/Bicep templates |
+| 3 | [`3.sql_dq_agent.md`](3.sql_dq_agent.md) | SQL & data quality monitoring | SQL engine, schema metadata, DQ test runner, Git |
+
