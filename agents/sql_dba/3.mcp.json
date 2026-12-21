@@ -10,7 +10,7 @@
   "servers": {
     "azure-sql-dba": {
       "command": "python",
-      "args": ["agents/sql_dba/sql_mcp_server.py"],
+      "args": ["agents/sql_dba/2.sql_mcp_server.py"],
       "env": {
         "SQL_CONNECTION_STRING": "${input:sql_conn}"
       }

@@ -1,13 +1,14 @@
 # SQL DBA — Azure SQL MCP Server Example
 
-This folder contains **reference / explanation files only** (not a live deployment or GitHub Actions setup) showing how to connect a **VS Code / GitHub Copilot agent** to **Azure SQL Database** using an **MCP (Model Context Protocol) server** (see [3.sql_dq_agent.md](../3.sql_dq_agent.md)).
+This folder contains **reference / explanation files only** (not a live deployment or GitHub Actions setup) showing how to connect a **VS Code / GitHub Copilot agent** to **Azure SQL Database** using an **MCP (Model Context Protocol) server**.
 
-> **Non-production reference:** Do **not** point these example files at production with write access. The sample tool (`check_duplicates`) is strictly **read-only**, and `mcp.json` is an example template rather than an active `.vscode/mcp.json` file.
+> **Non-production reference:** Do **not** point these example files at production with write access. The sample tool (`check_duplicates`) is strictly **read-only**, and `3.mcp.json` is an example template rather than an active `.vscode/mcp.json` file.
 
 ## Files
 
-- [`mcp.json`](mcp.json) — Example VS Code MCP server configuration (uses placeholders, no hardcoded secrets).
-- [`sql_mcp_server.py`](sql_mcp_server.py) — Minimal Python `FastMCP` + `pyodbc` server exposing an allowlisted `check_duplicates` tool.
+1. [`1.sql_dq_agent.md`](1.sql_dq_agent.md) — Azure SQL Database Data Quality AI Agent architecture, MCP server guide, autonomous loop, and example task.
+2. [`2.sql_mcp_server.py`](2.sql_mcp_server.py) — Minimal Python `FastMCP` + `pyodbc` server exposing an allowlisted, read-only `check_duplicates` tool.
+3. [`3.mcp.json`](3.mcp.json) — Example VS Code MCP server configuration (uses placeholders, no hardcoded secrets).
 
 ## Local vs. Remote Hosting
 
