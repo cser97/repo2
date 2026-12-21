@@ -71,7 +71,7 @@ flowchart TD
 
 | # | Example | Category | Key Tools |
 | --- | --- | --- | --- |
-| 1 | [`1.adb_agent.md`](1.adb_agent.md) | Azure Databricks engineering | VS Code, GitHub Copilot, Databricks Extension/CLI, Azure DevOps |
-| 2 | [`2.adf_cicd_agent.md`](2.adf_cicd_agent.md) | ADF & DevOps CI/CD triage | Azure Data Factory, Azure DevOps, Git, ARM/Bicep templates |
+| 1 | [`1.adb_copilot_agent/1.adb_agent.md`](1.adb_copilot_agent/1.adb_agent.md) | Azure Databricks engineering | VS Code, GitHub Copilot, Databricks MCP/Extension, Azure DevOps |
+| 2 | [`2.adf_copilot_agent/1.adf_cicd_agent.md`](2.adf_copilot_agent/1.adf_cicd_agent.md) | ADF & DevOps CI/CD triage | Azure Data Factory, Azure DevOps, MCP Server, Git |
 | 3 | [`3.sqldb_copilot_agent/1.sql_dq_agent.md`](3.sqldb_copilot_agent/1.sql_dq_agent.md) | SQL & data quality monitoring | Azure SQL Database, MCP Server, Git |
 

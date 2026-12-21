@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "azure-adf-devops": {
+      "type": "http",
+      "url": "https://<your-adf-mcp-app>.azurecontainerapps.io/mcp"
+    }
+  }
+}

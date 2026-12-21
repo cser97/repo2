@@ -1,0 +1,14 @@
+{
+  "servers": {
+    "azure-adf-devops": {
+      "command": "npx",
+      "args": ["-y", "<azure-devops-mcp-package>"],
+      "env": {
+        "AZURE_DEVOPS_ORG": "<your-org>",
+        "AZURE_DEVOPS_PAT": "<your-pat-token>",
+        "AZURE_SUBSCRIPTION_ID": "<your-subscription-id>",
+        "ADF_RESOURCE_GROUP": "<your-dev-resource-group>"
+      }
+    }
+  }
+}

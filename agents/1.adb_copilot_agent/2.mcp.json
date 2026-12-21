@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "azure-databricks": {
+      "command": "npx",
+      "args": ["-y", "<databricks-mcp-package>"],
+      "env": {
+        "DATABRICKS_HOST": "https://<your-workspace>.azuredatabricks.net",
+        "DATABRICKS_TOKEN": "<your-dev-pat-token>"
+      }
+    }
+  }
+}
