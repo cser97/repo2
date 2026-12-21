@@ -6,8 +6,10 @@ This folder contains **simple reference files** (not a live deployment or GitHub
 
 ## Files
 
-1. [`1.sql_dq_agent.md`](1.sql_dq_agent.md) — Azure SQL Database Data Quality AI Agent architecture, simple MCP server guide, autonomous loop, and example task.
-2. [`2.mcp.json`](2.mcp.json) — Minimal VS Code MCP server config template using simple placeholders.
+1. [`1.sql_dq_agent.md`](1.sql_dq_agent.md) — Azure SQL Database Data Quality AI Agent architecture, simple local MCP guide, autonomous loop, and example task.
+2. [`2.mcp.json`](2.mcp.json) — Example **local** VS Code MCP server config template using simple placeholders.
+3. [`3.remote_mcp_guide.md`](3.remote_mcp_guide.md) — Explanation of hosting the MCP server **online on Azure** (Container Apps / App Service).
+4. [`4.remote_mcp.json`](4.remote_mcp.json) — Example **remote** VS Code MCP server config template using an HTTPS URL.
 
 ## Local vs. Remote Hosting
 
