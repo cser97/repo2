@@ -1,0 +1,983 @@
+{
+  "catalog_metadata": {
+    "platform": "Multi-Domain Enterprise Lakehouse",
+    "generated_at": "2026-12-22T20:51:16.766091",
+    "governance_standard": "Medallion (Bronze/Silver/Gold) + Kimball Dimensional",
+    "domains": [
+      "Tech News & ARR Lakehouse",
+      "E-Commerce Omnichannel Retail",
+      "Real-Time Streaming CDC"
+    ]
+  },
+  "table_lineage_graph": [
+    {
+      "domain": "Domain A: Tech News & ARR",
+      "sources": [
+        "data/raw/tech_news.csv",
+        "data/raw/company_metadata.json"
+      ],
+      "bronze": "get_raw_data()",
+      "silver": "data/processed/tech_news_clean.csv",
+      "gold_tables": [
+        "dim_company",
+        "fct_article",
+        "fct_arr_observation",
+        "agg_company_quarterly_arr",
+        "view_company_latest_arr",
+        "ai_articles_enriched.csv"
+      ],
+      "downstream_consumers": [
+        "Analytical SQL Exploration (04_sql_queries.ipynb)",
+        "Semantic Vector Search (384d Dense Embeddings)",
+        "DataTalker AI (Natural Language Text-to-SQL Assistant)"
+      ]
+    },
+    {
+      "domain": "Domain B: Slowly Changing Dimensions (SCD 1, 2, 3)",
+      "sources": [
+        "data/raw/ecommerce/customers.csv",
+        "data/raw/ecommerce/orders.csv",
+        "data/raw/ecommerce/order_details.csv"
+      ],
+      "bronze": "load_raw_customers()",
+      "silver": [
+        "data/processed/ecommerce/silver_customers.csv"
+      ],
+      "gold_tables": [
+        "dim_customer_scd1",
+        "dim_customer_scd2",
+        "dim_customer_scd3"
+      ],
+      "downstream_consumers": [
+        "Point-in-Time Historical Customer Audits",
+        "Temporal Query Reporting (As-Of Joins)",
+        "Current vs Previous State Cohort Tracking"
+      ]
+    },
+    {
+      "domain": "Domain C: Real-Time Streaming & CDC",
+      "sources": [
+        "data/stream_landing/*.jsonl"
+      ],
+      "bronze": "streaming_cdc.py (Micro-Batch Ingestion)",
+      "silver": "Event-Time Watermark Filter (48h) + DLQ Quarantine",
+      "gold_tables": [
+        "Atomic MERGE INTO Reconciliation into Gold Facts"
+      ],
+      "downstream_consumers": [
+        "Real-time Operational Dashboards"
+      ]
+    }
+  ],
+  "column_lineage_rules": [
+    {
+      "output_column": "fct_arr_observation.arr_usd_M",
+      "source_column": "tech_news.csv -> revenue",
+      "transformation": "REGEX_CURRENCY_EXTRACT -> FX_RATES_TO_USD (GBP:1.28, EUR:1.09, JPY:0.0067) -> MIDPOINT_AVERAGE -> USD_MILLIONS"
+    },
+    {
+      "output_column": "dim_company.company_name",
+      "source_column": "tech_news.csv -> company_name",
+      "transformation": "COMPANY_NAME_MAPPING (46 raw spelling aliases -> 21 canonical entities)"
+    },
+    {
+      "output_column": "fct_article.category_clean",
+      "source_column": "tech_news.csv -> category",
+      "transformation": "CATEGORY_MAPPING (19 raw tags -> 7 standardized industry sectors)"
+    },
+    {
+      "output_column": "dim_customer_scd1.loyalty_tier",
+      "source_column": "customers.csv + spend -> tier",
+      "transformation": "SCD_TYPE_1_OVERWRITE (Calculates current loyalty tier, overwriting previous value without history)"
+    },
+    {
+      "output_column": "dim_customer_scd2.is_current_flag",
+      "source_column": "customers.csv + orders.csv -> spend history",
+      "transformation": "SCD_TYPE_2_EXPIRATION (effective_end_date == '9999-12-31' -> True, else False)"
+    },
+    {
+      "output_column": "dim_customer_scd3.previous_loyalty_tier",
+      "source_column": "customers.csv + spend -> tier history",
+      "transformation": "SCD_TYPE_3_PRIOR_STATE (Shifts previous active loyalty tier into adjacent column upon upgrade)"
+    }
+  ],
+  "tables": {
+    "tech_news.dim_company": {
+      "domain": "Domain A",
+      "row_count": 26,
+      "column_count": 10,
+      "columns": [
+        {
+          "column_name": "company_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 26,
+          "sample_values": [
+            "COMP001",
+            "COMP002",
+            "COMP003"
+          ]
+        },
+        {
+          "column_name": "company_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 26,
+          "sample_values": [
+            "Airbnb",
+            "Amazon Web Services",
+            "Anthropic"
+          ]
+        },
+        {
+          "column_name": "industry",
+          "data_type": "str",
+          "nullable": true,
+          "null_count": 5,
+          "distinct_count": 6,
+          "sample_values": [
+            "Data Analytics",
+            "SaaS",
+            "FinTech"
+          ]
+        },
+        {
+          "column_name": "headquarters",
+          "data_type": "str",
+          "nullable": true,
+          "null_count": 5,
+          "distinct_count": 6,
+          "sample_values": [
+            "London, UK",
+            "Berlin, Germany",
+            "San Francisco, CA"
+          ]
+        },
+        {
+          "column_name": "founded_year",
+          "data_type": "Int64",
+          "nullable": true,
+          "null_count": 5,
+          "distinct_count": 14,
+          "sample_values": [
+            "1999",
+            "2015",
+            "2006"
+          ]
+        },
+        {
+          "column_name": "employee_count",
+          "data_type": "Int64",
+          "nullable": true,
+          "null_count": 5,
+          "distinct_count": 21,
+          "sample_values": [
+            "19967",
+            "27826",
+            "43747"
+          ]
+        },
+        {
+          "column_name": "company_size_category",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "Medium",
+            "Medium",
+            "Large"
+          ]
+        },
+        {
+          "column_name": "is_public",
+          "data_type": "boolean",
+          "nullable": true,
+          "null_count": 5,
+          "distinct_count": 2,
+          "sample_values": [
+            "False",
+            "False",
+            "False"
+          ]
+        },
+        {
+          "column_name": "stock_ticker",
+          "data_type": "str",
+          "nullable": true,
+          "null_count": 19,
+          "distinct_count": 7,
+          "sample_values": [
+            "CLOU",
+            "DATA",
+            "ELAS"
+          ]
+        },
+        {
+          "column_name": "has_company_metadata",
+          "data_type": "bool",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 2,
+          "sample_values": [
+            "True",
+            "True",
+            "True"
+          ]
+        }
+      ]
+    },
+    "tech_news.fct_article": {
+      "domain": "Domain A",
+      "row_count": 750,
+      "column_count": 15,
+      "columns": [
+        {
+          "column_name": "article_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 750,
+          "sample_values": [
+            "ART0661",
+            "ART0118",
+            "ART0725"
+          ]
+        },
+        {
+          "column_name": "original_index",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 750,
+          "sample_values": [
+            "660",
+            "117",
+            "724"
+          ]
+        },
+        {
+          "column_name": "company_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 26,
+          "sample_values": [
+            "COMP001",
+            "COMP001",
+            "COMP001"
+          ]
+        },
+        {
+          "column_name": "title",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 303,
+          "sample_values": [
+            "Airbnb Achieves Profitability Milestone",
+            "Airbnb Reports Record Revenue Growth",
+            "Airbnb CEO Discusses Future of AI"
+          ]
+        },
+        {
+          "column_name": "category",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 19,
+          "sample_values": [
+            "Artificial Intelligence",
+            "AI & ML",
+            "AI/ML"
+          ]
+        },
+        {
+          "column_name": "category_clean",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 7,
+          "sample_values": [
+            "AI_ML",
+            "AI_ML",
+            "AI_ML"
+          ]
+        },
+        {
+          "column_name": "author",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 5,
+          "sample_values": [
+            "John Smith",
+            "Sam Wilson",
+            "Unknown"
+          ]
+        },
+        {
+          "column_name": "published_date_clean",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 599,
+          "sample_values": [
+            "18-01-2024",
+            "27-02-2020",
+            "08-04-2024"
+          ]
+        },
+        {
+          "column_name": "published_year",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 5,
+          "sample_values": [
+            "2024",
+            "2020",
+            "2024"
+          ]
+        },
+        {
+          "column_name": "published_quarter",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "1",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "column_name": "published_month",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 12,
+          "sample_values": [
+            "1",
+            "2",
+            "4"
+          ]
+        },
+        {
+          "column_name": "published_year_month",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 60,
+          "sample_values": [
+            "2024-01",
+            "2020-02",
+            "2024-04"
+          ]
+        },
+        {
+          "column_name": "word_count",
+          "data_type": "Int64",
+          "nullable": true,
+          "null_count": 69,
+          "distinct_count": 600,
+          "sample_values": [
+            "1885",
+            "1068",
+            "1588"
+          ]
+        },
+        {
+          "column_name": "summary",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 12,
+          "sample_values": [
+            "Community contribution aims to accelerate innovation and adoption.",
+            "International expansion strategy focuses on enterprise customers in key markets.",
+            "The company demonstrated significant advances in model performance and efficiency."
+          ]
+        },
+        {
+          "column_name": "url",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 750,
+          "sample_values": [
+            "https://technews.example.com/articles/661",
+            "https://technews.example.com/articles/118",
+            "https://technews.example.com/articles/725"
+          ]
+        }
+      ]
+    },
+    "tech_news.fct_arr_observation": {
+      "domain": "Domain A",
+      "row_count": 558,
+      "column_count": 9,
+      "columns": [
+        {
+          "column_name": "observation_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 558,
+          "sample_values": [
+            "ARR0001",
+            "ARR0002",
+            "ARR0003"
+          ]
+        },
+        {
+          "column_name": "article_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 558,
+          "sample_values": [
+            "ART0661",
+            "ART0118",
+            "ART0504"
+          ]
+        },
+        {
+          "column_name": "company_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 26,
+          "sample_values": [
+            "COMP001",
+            "COMP001",
+            "COMP001"
+          ]
+        },
+        {
+          "column_name": "observation_date",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 463,
+          "sample_values": [
+            "18-01-2024",
+            "27-02-2020",
+            "27-11-2023"
+          ]
+        },
+        {
+          "column_name": "observation_year",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 5,
+          "sample_values": [
+            "2024",
+            "2020",
+            "2023"
+          ]
+        },
+        {
+          "column_name": "observation_quarter",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "1",
+            "1",
+            "4"
+          ]
+        },
+        {
+          "column_name": "observation_year_month",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 60,
+          "sample_values": [
+            "2024-01",
+            "2020-02",
+            "2023-11"
+          ]
+        },
+        {
+          "column_name": "arr_usd_M",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 256,
+          "sample_values": [
+            "7878",
+            "2600",
+            "7800"
+          ]
+        },
+        {
+          "column_name": "arr_usd",
+          "data_type": "Int64",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 256,
+          "sample_values": [
+            "7878000000",
+            "2600000000",
+            "7800000000"
+          ]
+        }
+      ]
+    },
+    "ecommerce.dim_customer_scd0": {
+      "domain": "Domain B",
+      "row_count": 91,
+      "column_count": 6,
+      "columns": [
+        {
+          "column_name": "customer_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "ALFKI",
+            "ANATR",
+            "ANTON"
+          ]
+        },
+        {
+          "column_name": "company_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Alfreds Futterkiste",
+            "Ana Trujillo Emparedados y helados",
+            "Antonio Moreno Taquer\u00eda"
+          ]
+        },
+        {
+          "column_name": "contact_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Maria Anders",
+            "Ana Trujillo",
+            "Antonio Moreno"
+          ]
+        },
+        {
+          "column_name": "original_country",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 21,
+          "sample_values": [
+            "Germany",
+            "Mexico",
+            "Mexico"
+          ]
+        },
+        {
+          "column_name": "original_signup_date",
+          "data_type": "datetime64[us]",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 1,
+          "sample_values": [
+            "1996-01-01 00:00:00",
+            "1996-01-01 00:00:00",
+            "1996-01-01 00:00:00"
+          ]
+        },
+        {
+          "column_name": "initial_credit_limit_usd",
+          "data_type": "int32",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 1,
+          "sample_values": [
+            "5000",
+            "5000",
+            "5000"
+          ]
+        }
+      ]
+    },
+    "ecommerce.dim_customer_scd1": {
+      "domain": "Domain B",
+      "row_count": 91,
+      "column_count": 8,
+      "columns": [
+        {
+          "column_name": "customer_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "ALFKI",
+            "ANATR",
+            "ANTON"
+          ]
+        },
+        {
+          "column_name": "company_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Alfreds Futterkiste",
+            "Ana Trujillo Emparedados y helados",
+            "Antonio Moreno Taquer\u00eda"
+          ]
+        },
+        {
+          "column_name": "contact_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Maria Anders",
+            "Ana Trujillo",
+            "Antonio Moreno"
+          ]
+        },
+        {
+          "column_name": "city",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 70,
+          "sample_values": [
+            "Berlin",
+            "M\u00e9xico D.F.",
+            "M\u00e9xico D.F."
+          ]
+        },
+        {
+          "column_name": "country",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 21,
+          "sample_values": [
+            "Germany",
+            "Mexico",
+            "Mexico"
+          ]
+        },
+        {
+          "column_name": "loyalty_tier",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 3,
+          "sample_values": [
+            "Bronze",
+            "Bronze",
+            "Gold"
+          ]
+        },
+        {
+          "column_name": "credit_limit_usd",
+          "data_type": "int32",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 3,
+          "sample_values": [
+            "5000",
+            "5000",
+            "20000"
+          ]
+        },
+        {
+          "column_name": "last_updated_at",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 3,
+          "sample_values": [
+            "1996-01-01",
+            "1996-01-01",
+            "1998-01-01"
+          ]
+        }
+      ]
+    },
+    "ecommerce.dim_customer_scd2": {
+      "domain": "Domain B",
+      "row_count": 175,
+      "column_count": 11,
+      "columns": [
+        {
+          "column_name": "customer_sk",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 175,
+          "sample_values": [
+            "CUST_SK_0001",
+            "CUST_SK_0002",
+            "CUST_SK_0003"
+          ]
+        },
+        {
+          "column_name": "customer_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "ALFKI",
+            "ANATR",
+            "ANTON"
+          ]
+        },
+        {
+          "column_name": "company_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Alfreds Futterkiste",
+            "Ana Trujillo Emparedados y helados",
+            "Antonio Moreno Taquer\u00eda"
+          ]
+        },
+        {
+          "column_name": "contact_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Maria Anders",
+            "Ana Trujillo",
+            "Antonio Moreno"
+          ]
+        },
+        {
+          "column_name": "city",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 70,
+          "sample_values": [
+            "Berlin",
+            "M\u00e9xico D.F.",
+            "M\u00e9xico D.F."
+          ]
+        },
+        {
+          "column_name": "country",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 21,
+          "sample_values": [
+            "Germany",
+            "Mexico",
+            "Mexico"
+          ]
+        },
+        {
+          "column_name": "loyalty_tier",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "Bronze",
+            "Bronze",
+            "Bronze"
+          ]
+        },
+        {
+          "column_name": "credit_limit_usd",
+          "data_type": "int32",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 5,
+          "sample_values": [
+            "5000",
+            "5000",
+            "5000"
+          ]
+        },
+        {
+          "column_name": "effective_start_date",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "1996-01-01",
+            "1996-01-01",
+            "1996-01-01"
+          ]
+        },
+        {
+          "column_name": "effective_end_date",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 4,
+          "sample_values": [
+            "9999-12-31",
+            "9999-12-31",
+            "1997-12-31"
+          ]
+        },
+        {
+          "column_name": "is_current_flag",
+          "data_type": "bool",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 2,
+          "sample_values": [
+            "True",
+            "True",
+            "False"
+          ]
+        }
+      ]
+    },
+    "ecommerce.dim_customer_scd3": {
+      "domain": "Domain B",
+      "row_count": 91,
+      "column_count": 10,
+      "columns": [
+        {
+          "column_name": "customer_id",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "ALFKI",
+            "ANATR",
+            "ANTON"
+          ]
+        },
+        {
+          "column_name": "company_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Alfreds Futterkiste",
+            "Ana Trujillo Emparedados y helados",
+            "Antonio Moreno Taquer\u00eda"
+          ]
+        },
+        {
+          "column_name": "contact_name",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 91,
+          "sample_values": [
+            "Maria Anders",
+            "Ana Trujillo",
+            "Antonio Moreno"
+          ]
+        },
+        {
+          "column_name": "city",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 70,
+          "sample_values": [
+            "Berlin",
+            "M\u00e9xico D.F.",
+            "M\u00e9xico D.F."
+          ]
+        },
+        {
+          "column_name": "country",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 21,
+          "sample_values": [
+            "Germany",
+            "Mexico",
+            "Mexico"
+          ]
+        },
+        {
+          "column_name": "current_loyalty_tier",
+          "data_type": "str",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 3,
+          "sample_values": [
+            "Bronze",
+            "Bronze",
+            "Gold"
+          ]
+        },
+        {
+          "column_name": "previous_loyalty_tier",
+          "data_type": "str",
+          "nullable": true,
+          "null_count": 36,
+          "distinct_count": 2,
+          "sample_values": [
+            "Bronze",
+            "Bronze",
+            "Gold"
+          ]
+        },
+        {
+          "column_name": "current_credit_limit_usd",
+          "data_type": "int32",
+          "nullable": false,
+          "null_count": 0,
+          "distinct_count": 3,
+          "sample_values": [
+            "5000",
+            "5000",
+            "20000"
+          ]
+        },
+        {
+          "column_name": "previous_credit_limit_usd",
+          "data_type": "Int32",
+          "nullable": true,
+          "null_count": 36,
+          "distinct_count": 2,
+          "sample_values": [
+            "5000",
+            "5000",
+            "25000"
+          ]
+        },
+        {
+          "column_name": "tier_change_date",
+          "data_type": "str",
+          "nullable": true,
+          "null_count": 36,
+          "distinct_count": 2,
+          "sample_values": [
+            "1998-01-01",
+            "1998-01-01",
+            "1998-04-01"
+          ]
+        }
+      ]
+    }
+  }
+}

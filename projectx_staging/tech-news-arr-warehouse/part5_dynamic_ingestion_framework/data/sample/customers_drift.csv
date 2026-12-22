@@ -1,0 +1,3 @@
+customer_id,tier,age,unexpected_loyalty_flag
+CUST-1,pro,31,true
+CUST-2,enterprise,not_a_number,false

@@ -1,0 +1,35 @@
+{
+  "database_path": "data/warehouse.duckdb",
+  "quarantine_dir": "data/quarantine",
+  "pipelines": [
+    {
+      "pipeline_id": "orders_daily",
+      "source_path": "data/sample/orders_batch.csv",
+      "target_table": "silver_orders",
+      "primary_key": "order_id",
+      "load_mode": "upsert",
+      "allow_schema_evolution": false,
+      "min_quality_score_pct": 60.0,
+      "columns": [
+        { "name": "order_id", "dtype": "str", "nullable": false },
+        { "name": "customer_id", "dtype": "str", "nullable": false },
+        { "name": "amount_usd", "dtype": "float", "nullable": false, "min_value": 0.01, "max_value": 50000.0 },
+        { "name": "status", "dtype": "str", "nullable": false, "allowed_values": ["paid", "pending", "refunded", "cancelled"] }
+      ]
+    },
+    {
+      "pipeline_id": "customers_drift_check",
+      "source_path": "data/sample/customers_drift.csv",
+      "target_table": "silver_customers",
+      "primary_key": "customer_id",
+      "load_mode": "upsert",
+      "allow_schema_evolution": false,
+      "min_quality_score_pct": 95.0,
+      "columns": [
+        { "name": "customer_id", "dtype": "str", "nullable": false },
+        { "name": "tier", "dtype": "str", "nullable": false, "allowed_values": ["free", "pro", "enterprise"] },
+        { "name": "age", "dtype": "int", "nullable": true, "min_value": 18, "max_value": 120 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+order_id,customer_id,amount_usd,status
+ORD-1001,CUST-1,249.50,paid
+ORD-1002,CUST-2,1200.00,pending
+ORD-1003,CUST-3,89.99,refunded
+ORD-1004,CUST-4,-25.00,paid
+ORD-1005,,150.00,paid
+ORD-1006,CUST-6,300.00,unknown_status
+ORD-1001,CUST-1,249.50,paid
+ORD-1007,CUST-7,79.00,cancelled
