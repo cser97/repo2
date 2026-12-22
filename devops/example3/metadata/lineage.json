@@ -1,0 +1,157 @@
+{
+  "project": "CustomerOrdersPlatform",
+  "version": "1.0.0",
+  "owner": "data-engineering-team",
+  "sources": [
+    {
+      "id": "react_user_api",
+      "type": "api",
+      "system": "React Web App / User Service",
+      "endpoint": "POST /api/users"
+    },
+    {
+      "id": "orders_api",
+      "type": "api",
+      "system": "React Web App / Order Service",
+      "endpoint": "POST /api/orders"
+    },
+    {
+      "id": "payment_webhook",
+      "type": "event",
+      "system": "Payment Gateway",
+      "topic": "payments.completed"
+    }
+  ],
+  "entities": [
+    {
+      "name": "Users",
+      "target_table": "dbo.Users",
+      "table_type": "updatable_ledger_temporal",
+      "history_table": "dbo.UsersHistory",
+      "ledger_view": "dbo.Users_Ledger",
+      "primary_key": ["UserId"],
+      "sources": ["react_user_api"],
+      "mappings": [
+        {
+          "source_field": "react_user_api.userEmail",
+          "staging_column": "stg.Users_Raw.email_raw",
+          "final_column": "dbo.Users.Email",
+          "data_type": "NVARCHAR(255)",
+          "transform": "TRIM(LOWER(email_raw))",
+          "pii": true
+        },
+        {
+          "source_field": "react_user_api.fullName",
+          "staging_column": "stg.Users_Raw.full_name_raw",
+          "final_column": "dbo.Users.FullName",
+          "data_type": "NVARCHAR(150)",
+          "transform": "direct",
+          "pii": true
+        },
+        {
+          "source_field": "react_user_api.isActive",
+          "staging_column": "stg.Users_Raw.is_active",
+          "final_column": "dbo.Users.IsActive",
+          "data_type": "BIT",
+          "transform": "COALESCE(is_active, 1)"
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "target_table": "dbo.Orders",
+      "primary_key": ["OrderId"],
+      "sources": ["orders_api", "payment_webhook"],
+      "mappings": [
+        {
+          "source_field": "orders_api.orderId",
+          "staging_column": "stg.Orders_Raw.order_id",
+          "final_column": "dbo.Orders.OrderId",
+          "data_type": "INT",
+          "transform": "direct"
+        },
+        {
+          "source_field": "orders_api.userId",
+          "staging_column": "stg.Orders_Raw.user_id",
+          "final_column": "dbo.Orders.UserId",
+          "data_type": "INT",
+          "transform": "direct"
+        },
+        {
+          "source_field": "payment_webhook.amountCents",
+          "staging_column": "stg.Payments_Raw.amount_cents",
+          "final_column": "dbo.Orders.TotalAmount",
+          "data_type": "DECIMAL(10,2)",
+          "transform": "amount_cents / 100.0"
+        },
+        {
+          "source_field": "payment_webhook.status",
+          "staging_column": "stg.Payments_Raw.payment_status",
+          "final_column": "dbo.Orders.OrderStatus",
+          "data_type": "NVARCHAR(30)",
+          "transform": "UPPER(payment_status)"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "name": "FK_Orders_Users",
+      "from_table": "dbo.Orders",
+      "from_column": "UserId",
+      "to_table": "dbo.Users",
+      "to_column": "UserId",
+      "cardinality": "many_to_one",
+      "on_delete": "NO ACTION"
+    }
+  ],
+  "derived_objects": [
+    {
+      "name": "dbo.vw_ActiveUsers",
+      "type": "view",
+      "depends_on": ["dbo.Users"],
+      "filter": "dbo.Users.IsActive = 1"
+    },
+    {
+      "name": "dbo.vw_UserOrderSummary",
+      "type": "view",
+      "depends_on": ["dbo.Users", "dbo.Orders"],
+      "joins": [
+        {
+          "left_table": "dbo.Users",
+          "right_table": "dbo.Orders",
+          "join_type": "LEFT JOIN",
+          "on": "dbo.Users.UserId = dbo.Orders.UserId"
+        }
+      ],
+      "derived_columns": [
+        {
+          "column": "TotalOrders",
+          "expression": "COUNT(dbo.Orders.OrderId)"
+        },
+        {
+          "column": "LifetimeValue",
+          "expression": "COALESCE(SUM(dbo.Orders.TotalAmount), 0)"
+        }
+      ]
+    },
+    {
+      "name": "dbo.usp_GetActiveUsers",
+      "type": "stored_procedure",
+      "depends_on": ["dbo.vw_ActiveUsers"]
+    }
+  ],
+  "consumers": [
+    {
+      "name": "Customer Analytics Dashboard",
+      "type": "power_bi",
+      "reads_from": ["dbo.vw_UserOrderSummary"]
+    },
+    {
+      "name": "User Sync Job",
+      "type": "api_or_etl",
+      "reads_from": ["dbo.Users_Ledger"],
+      "notes": "Reads ledger_operation_type_desc = 'DELETE' to detect deleted users."
+    }
+  ]
+}
