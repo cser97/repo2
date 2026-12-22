@@ -59,3 +59,31 @@ However, this example is simplified for learning. Before using it in a real orga
 - **Networking:** Run deployments on a **self-hosted agent** inside your VNet if the Azure SQL DB uses a private endpoint.
 - **Extra safety checks:** Run a `DeployReport` / dry-run step on Pull Requests, use separate **`.publish.xml` profiles** per environment, and add automated approval gates/branch policies on `main`.
 - **Up-to-date SDK version:** Pin the latest stable `Microsoft.Build.Sql` version in `.sqlproj` instead of the preview tag.
+
+---
+
+## Office DevOps Checklist: File-by-File Updates
+
+When adapting this template to your real office Azure DevOps project, update the following:
+
+### 1. `azure-pipelines.yml`
+- **`azureSubscription`**: Replace `<your-azure-service-connection>` with your org's Azure Resource Manager service connection name (in both `Deploy_Dev` and `Deploy_Prod`).
+- **`paths.include` and `projectPath`**: Update `devops/example3/...` to match the real folder path in your repo.
+- **`branches.include`**: Change `main` if your default branch is named differently (e.g., `master` or `prod`).
+- **Variable group (`sql-credentials`)**: Match your existing Library variable group name and make sure it defines:
+  - `DEV_SQL_SERVER`, `DEV_SQL_DB`, `DEV_SQL_USER`, `DEV_SQL_PASSWORD`
+  - `PROD_SQL_SERVER`, `PROD_SQL_DB`, `PROD_SQL_USER`, `PROD_SQL_PASSWORD`
+- **Environments**: Create `dev-sql` and `prod-sql` under **Pipelines → Environments** (with **Approvals and checks** on `prod-sql`).
+- **Auth type (if SQL login is disabled):** Change `AuthenticationType: 'server'` to Entra ID / Managed Identity / Service Principal per your org policy.
+
+### 2. `MyDatabase.sqlproj`
+- **`<Name>`**: Rename `MyDatabase` to your real database name (and update `MyDatabase.dacpac` in `azure-pipelines.yml` to match).
+- **`<Sdk Name="Microsoft.Build.Sql" Version="..." />`**: Replace `0.1.12-preview` with the latest stable version supported by your build agent / Visual Studio.
+- **`<DSP>`**: Keep `SqlAzureV12DatabaseSchemaProvider` for Azure SQL Database.
+
+### 3. `Scripts/` folder
+- **`Script.PreDeployment.sql`**: Leave minimal unless you need data cleanup or prep *before* a table change.
+- **`Script.PostDeployment.sql`**: Add seed/lookup data (`INSERT`s) here if needed. Wrap statements in `IF NOT EXISTS (...)` or `MERGE` so they are safe to re-run on every deployment.
+
+### 4. `dbo/` folder
+- Replace the sample `Users.sql`, `vw_ActiveUsers.sql`, and `usp_GetActiveUsers.sql` with your real tables, views, and stored procedures (or import your existing DB schema using Visual Studio / Azure Data Studio *Schema Compare* or *Extract DACPAC*).
