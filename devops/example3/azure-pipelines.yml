@@ -55,7 +55,7 @@ stages:
                 - task: SqlAzureDacpacDeployment@1
                   displayName: 'Publish DACPAC to Dev'
                   inputs:
-                    azureSubscription: '<your-azure-service-connection>'
+                    azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
                     AuthenticationType: 'server'
                     ServerName: '$(DEV_SQL_SERVER)'
                     DatabaseName: '$(DEV_SQL_DB)'
@@ -85,7 +85,7 @@ stages:
                 - task: SqlAzureDacpacDeployment@1
                   displayName: 'Publish DACPAC to Prod'
                   inputs:
-                    azureSubscription: '<your-azure-service-connection>'
+                    azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
                     AuthenticationType: 'server'
                     ServerName: '$(PROD_SQL_SERVER)'
                     DatabaseName: '$(PROD_SQL_DB)'
