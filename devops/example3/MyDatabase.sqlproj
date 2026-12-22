@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build">
+  <!-- REPLACE Version with the latest stable Microsoft.Build.Sql version for your build agent / Visual Studio -->
   <Sdk Name="Microsoft.Build.Sql" Version="0.1.12-preview" />
   <PropertyGroup>
+    <!-- REPLACE MyDatabase with your real database name (this sets the output .dacpac filename) -->
     <Name>MyDatabase</Name>
+    <!-- Keep SqlAzureV12DatabaseSchemaProvider for Azure SQL Database -->
     <DSP>Microsoft.Data.Tools.Schema.Sql.SqlAzureV12DatabaseSchemaProvider</DSP>
     <ModelCollation>1033, CI</ModelCollation>
     <TargetFramework>netstandard2.1</TargetFramework>

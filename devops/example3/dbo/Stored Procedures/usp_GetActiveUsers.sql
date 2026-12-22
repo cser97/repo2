@@ -1,3 +1,4 @@
+-- SAMPLE STORED PROCEDURE: Replace with your real procedure name, parameters, and logic.
 CREATE PROCEDURE [dbo].[usp_GetActiveUsers]
 AS
 BEGIN

@@ -1,3 +1,6 @@
+-- SAMPLE TABLE: Replace schema, table name, and columns with your real table definition.
+-- NOTE: Azure SQL automatically creates [dbo].[UsersHistory] and [dbo].[Users_Ledger]
+-- when you deploy this table with SYSTEM_VERSIONING = ON and LEDGER = ON.
 CREATE TABLE [dbo].[Users]
 (
     [UserId]    INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
@@ -11,7 +14,7 @@ CREATE TABLE [dbo].[Users]
 )
 WITH
 (
-    SYSTEM_VERSIONING = ON (HISTORY_TABLE = [dbo].[UsersHistory]),
+    SYSTEM_VERSIONING = ON (HISTORY_TABLE = [dbo].[UsersHistory]),  -- Optional: rename history table
     LEDGER = ON
 );
 GO

@@ -1,9 +1,10 @@
 # Data Ontology, Lineage & Dependency Map
 # Stored outside dbo/ and Scripts/ so Microsoft.Build.Sql ignores it during DACPAC builds.
+# REPLACE the sample project name, owner, sources, entities, relationships, and consumers below with your real ones.
 
-project: CustomerOrdersPlatform
+project: CustomerOrdersPlatform  # REPLACE with your project name
 version: 1.0.0
-owner: data-engineering-team
+owner: data-engineering-team     # REPLACE with your team name
 
 # ---------------------------------------------------------------------------
 # 1. Upstream Sources (Where raw data originates)
