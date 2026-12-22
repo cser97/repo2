@@ -46,3 +46,16 @@ example3/
    - `prod-sql` → add **Approvals and checks** so a lead/DBA approves before Production deployment runs.
 3. **Service Connection:** Create an Azure Resource Manager service connection in **Project settings → Service connections** and replace `<your-azure-service-connection>` in `azure-pipelines.yml`.
 4. **Data safety:** `AdditionalArguments: '/p:BlockOnPossibleDataLoss=true'` is enabled on Prod so deployments stop automatically if a change would drop data.
+
+---
+
+## Learning Template vs. Real Production
+
+The **folder layout and file types** (`.sqlproj`, `dbo/Tables/`, `dbo/Views/`, `dbo/Stored Procedures/`, `Scripts/PreDeployment/`, `Scripts/PostDeployment/`, `azure-pipelines.yml`) are the same standard pattern used in real production teams.
+
+However, this example is simplified for learning. Before using it in a real organization's production environment, you would typically add:
+- **Real Azure wiring:** Replace `<your-azure-service-connection>` and wire up your org's Variable Groups or **Azure Key Vault**.
+- **Passwordless auth:** Use **Microsoft Entra ID / Managed Identity** instead of SQL username/password.
+- **Networking:** Run deployments on a **self-hosted agent** inside your VNet if the Azure SQL DB uses a private endpoint.
+- **Extra safety checks:** Run a `DeployReport` / dry-run step on Pull Requests, use separate **`.publish.xml` profiles** per environment, and add automated approval gates/branch policies on `main`.
+- **Up-to-date SDK version:** Pin the latest stable `Microsoft.Build.Sql` version in `.sqlproj` instead of the preview tag.
