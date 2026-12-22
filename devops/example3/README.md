@@ -41,12 +41,13 @@ example3/
 ## Setup Checklist in Azure DevOps
 
 1. **Create Variable Group** (**Pipelines → Library**) named `sql-credentials` with secret variables:
+   - `AZURE_SERVICE_CONNECTION`
    - `DEV_SQL_SERVER`, `DEV_SQL_DB`, `DEV_SQL_USER`, `DEV_SQL_PASSWORD`
    - `PROD_SQL_SERVER`, `PROD_SQL_DB`, `PROD_SQL_USER`, `PROD_SQL_PASSWORD`
 2. **Create Environments** (**Pipelines → Environments**):
    - `dev-sql`
    - `prod-sql` → add **Approvals and checks** so a lead/DBA approves before Production deployment runs.
-3. **Service Connection:** Create an Azure Resource Manager service connection in **Project settings → Service connections** and replace `<your-azure-service-connection>` in `azure-pipelines.yml`.
+3. **Service Connection:** Create an Azure Resource Manager service connection in **Project settings → Service connections** and set `AZURE_SERVICE_CONNECTION` in `sql-credentials` to its exact Azure DevOps name.
 4. **Data safety:** `AdditionalArguments: '/p:BlockOnPossibleDataLoss=true'` is enabled on Prod so deployments stop automatically if a change would drop data.
 
 ---
@@ -56,7 +57,7 @@ example3/
 The **folder layout and file types** (`.sqlproj`, `dbo/Tables/`, `dbo/Views/`, `dbo/Stored Procedures/`, `Scripts/PreDeployment/`, `Scripts/PostDeployment/`, `azure-pipelines.yml`) are the same standard pattern used in real production teams.
 
 However, this example is simplified for learning. Before using it in a real organization's production environment, you would typically add:
-- **Real Azure wiring:** Replace `<your-azure-service-connection>` and wire up your org's Variable Groups or **Azure Key Vault**.
+- **Real Azure wiring:** Set `AZURE_SERVICE_CONNECTION` in the variable group to your org's Azure Resource Manager service connection name and wire up separate Variable Groups or **Azure Key Vault**.
 - **Passwordless auth:** Use **Microsoft Entra ID / Managed Identity** instead of SQL username/password.
 - **Networking:** Run deployments on a **self-hosted agent** inside your VNet if the Azure SQL DB uses a private endpoint.
 - **Extra safety checks:** Run a `DeployReport` / dry-run step on Pull Requests, use separate **`.publish.xml` profiles** per environment, and add automated approval gates/branch policies on `main`.
@@ -69,10 +70,11 @@ However, this example is simplified for learning. Before using it in a real orga
 When adapting this template to your real office Azure DevOps project, update the following:
 
 ### 1. `azure-pipelines.yml`
-- **`azureSubscription`**: Replace `<your-azure-service-connection>` with your org's Azure Resource Manager service connection name (in both `Deploy_Dev` and `Deploy_Prod`).
+- **`azureSubscription`**: Set `AZURE_SERVICE_CONNECTION` in the `sql-credentials` variable group to your org's Azure Resource Manager service connection name (used by both `Deploy_Dev` and `Deploy_Prod`).
 - **`paths.include` and `projectPath`**: Update `devops/example3/...` to match the real folder path in your repo.
 - **`branches.include`**: Change `main` if your default branch is named differently (e.g., `master` or `prod`).
 - **Variable group (`sql-credentials`)**: Match your existing Library variable group name and make sure it defines:
+  - `AZURE_SERVICE_CONNECTION`
   - `DEV_SQL_SERVER`, `DEV_SQL_DB`, `DEV_SQL_USER`, `DEV_SQL_PASSWORD`
   - `PROD_SQL_SERVER`, `PROD_SQL_DB`, `PROD_SQL_USER`, `PROD_SQL_PASSWORD`
 - **Environments**: Create `dev-sql` and `prod-sql` under **Pipelines → Environments** (with **Approvals and checks** on `prod-sql`).
