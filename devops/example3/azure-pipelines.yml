@@ -1,0 +1,81 @@
+# Azure DevOps Pipeline: Versioned Azure SQL DB Deployments (Flyway)
+# Triggers only when files under devops/example3 change on main.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - devops/example3/**
+
+variables:
+  - group: sql-credentials
+  - name: dbDir
+    value: '$(Build.SourcesDirectory)/devops/example3'
+
+stages:
+  - stage: Validate
+    displayName: 'Validate SQL Migrations'
+    jobs:
+      - job: ValidateNaming
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+          - script: |
+              echo "Checking migration filenames in $(dbDir)/migrations..."
+              for f in $(dbDir)/migrations/*.sql; do
+                name=$(basename "$f")
+                if [[ ! "$name" =~ ^V[0-9]+\.[0-9]+\.[0-9]+__[a-zA-Z0-9_]+\.sql$ ]]; then
+                  echo "Invalid migration filename: $name (expected V1.2.3__description.sql)"
+                  exit 1
+                fi
+              done
+              echo "All migration filenames are valid."
+            displayName: 'Verify V<version>__<desc>.sql naming'
+
+  - stage: Deploy_Dev
+    displayName: 'Deploy to Dev'
+    dependsOn: Validate
+    jobs:
+      - deployment: MigrateDev
+        environment: 'dev-sql'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: |
+                    flyway -configFiles="$(dbDir)/config/flyway.dev.conf" \
+                           -locations="filesystem:$(dbDir)/migrations,filesystem:$(dbDir)/repeatable" \
+                           -url="$(DEV_SQL_JDBC_URL)" \
+                           -user="$(DEV_SQL_USER)" \
+                           -password="$(DEV_SQL_PASSWORD)" \
+                           migrate
+                  displayName: 'Run Flyway Migrate (Dev)'
+
+  - stage: Deploy_Prod
+    displayName: 'Deploy to Production'
+    dependsOn: Deploy_Dev
+    jobs:
+      - deployment: MigrateProd
+        # Configure manual approval in: Pipelines -> Environments -> prod-sql
+        environment: 'prod-sql'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: |
+                    flyway -configFiles="$(dbDir)/config/flyway.prod.conf" \
+                           -locations="filesystem:$(dbDir)/migrations,filesystem:$(dbDir)/repeatable" \
+                           -url="$(PROD_SQL_JDBC_URL)" \
+                           -user="$(PROD_SQL_USER)" \
+                           -password="$(PROD_SQL_PASSWORD)" \
+                           migrate
+                  displayName: 'Run Flyway Migrate (Prod)'
