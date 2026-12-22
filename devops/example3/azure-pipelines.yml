@@ -1,4 +1,4 @@
-# Azure DevOps Pipeline: Versioned Azure SQL DB Deployments (Flyway)
+# Azure DevOps Pipeline: Azure SQL DB CI/CD with DACPAC (.sqlproj)
 # Triggers only when files under devops/example3 change on main.
 
 trigger:
@@ -11,71 +11,87 @@ trigger:
 
 variables:
   - group: sql-credentials
-  - name: dbDir
-    value: '$(Build.SourcesDirectory)/devops/example3'
+  - name: projectPath
+    value: 'devops/example3/MyDatabase.sqlproj'
+  - name: artifactName
+    value: 'dacpac'
 
 stages:
-  - stage: Validate
-    displayName: 'Validate SQL Migrations'
+  - stage: Build
+    displayName: 'Build DACPAC'
     jobs:
-      - job: ValidateNaming
+      - job: BuildSqlProject
         pool:
           vmImage: 'ubuntu-latest'
         steps:
           - checkout: self
-          - script: |
-              echo "Checking migration filenames in $(dbDir)/migrations..."
-              for f in $(dbDir)/migrations/*.sql; do
-                name=$(basename "$f")
-                if [[ ! "$name" =~ ^V[0-9]+\.[0-9]+\.[0-9]+__[a-zA-Z0-9_]+\.sql$ ]]; then
-                  echo "Invalid migration filename: $name (expected V1.2.3__description.sql)"
-                  exit 1
-                fi
-              done
-              echo "All migration filenames are valid."
-            displayName: 'Verify V<version>__<desc>.sql naming'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Build MyDatabase.sqlproj'
+            inputs:
+              command: 'build'
+              projects: '$(projectPath)'
+              arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory)'
+
+          - publish: '$(Build.ArtifactStagingDirectory)'
+            artifact: '$(artifactName)'
+            displayName: 'Publish DACPAC Artifact'
 
   - stage: Deploy_Dev
     displayName: 'Deploy to Dev'
-    dependsOn: Validate
+    dependsOn: Build
     jobs:
-      - deployment: MigrateDev
+      - deployment: PublishDev
         environment: 'dev-sql'
         pool:
-          vmImage: 'ubuntu-latest'
+          vmImage: 'windows-latest'
         strategy:
           runOnce:
             deploy:
               steps:
-                - checkout: self
-                - script: |
-                    flyway -configFiles="$(dbDir)/config/flyway.dev.conf" \
-                           -locations="filesystem:$(dbDir)/migrations,filesystem:$(dbDir)/repeatable" \
-                           -url="$(DEV_SQL_JDBC_URL)" \
-                           -user="$(DEV_SQL_USER)" \
-                           -password="$(DEV_SQL_PASSWORD)" \
-                           migrate
-                  displayName: 'Run Flyway Migrate (Dev)'
+                - download: current
+                  artifact: '$(artifactName)'
+
+                - task: SqlAzureDacpacDeployment@1
+                  displayName: 'Publish DACPAC to Dev'
+                  inputs:
+                    azureSubscription: '<your-azure-service-connection>'
+                    AuthenticationType: 'server'
+                    ServerName: '$(DEV_SQL_SERVER)'
+                    DatabaseName: '$(DEV_SQL_DB)'
+                    SqlUsername: '$(DEV_SQL_USER)'
+                    SqlPassword: '$(DEV_SQL_PASSWORD)'
+                    deployType: 'DacpacTask'
+                    DeploymentAction: 'Publish'
+                    DacpacFile: '$(Pipeline.Workspace)/$(artifactName)/MyDatabase.dacpac'
+                    AdditionalArguments: '/p:BlockOnPossibleDataLoss=true'
 
   - stage: Deploy_Prod
     displayName: 'Deploy to Production'
     dependsOn: Deploy_Dev
     jobs:
-      - deployment: MigrateProd
+      - deployment: PublishProd
         # Configure manual approval in: Pipelines -> Environments -> prod-sql
         environment: 'prod-sql'
         pool:
-          vmImage: 'ubuntu-latest'
+          vmImage: 'windows-latest'
         strategy:
           runOnce:
             deploy:
               steps:
-                - checkout: self
-                - script: |
-                    flyway -configFiles="$(dbDir)/config/flyway.prod.conf" \
-                           -locations="filesystem:$(dbDir)/migrations,filesystem:$(dbDir)/repeatable" \
-                           -url="$(PROD_SQL_JDBC_URL)" \
-                           -user="$(PROD_SQL_USER)" \
-                           -password="$(PROD_SQL_PASSWORD)" \
-                           migrate
-                  displayName: 'Run Flyway Migrate (Prod)'
+                - download: current
+                  artifact: '$(artifactName)'
+
+                - task: SqlAzureDacpacDeployment@1
+                  displayName: 'Publish DACPAC to Prod'
+                  inputs:
+                    azureSubscription: '<your-azure-service-connection>'
+                    AuthenticationType: 'server'
+                    ServerName: '$(PROD_SQL_SERVER)'
+                    DatabaseName: '$(PROD_SQL_DB)'
+                    SqlUsername: '$(PROD_SQL_USER)'
+                    SqlPassword: '$(PROD_SQL_PASSWORD)'
+                    deployType: 'DacpacTask'
+                    DeploymentAction: 'Publish'
+                    DacpacFile: '$(Pipeline.Workspace)/$(artifactName)/MyDatabase.dacpac'
+                    AdditionalArguments: '/p:BlockOnPossibleDataLoss=true'
