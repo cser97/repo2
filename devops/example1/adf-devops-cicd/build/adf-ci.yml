@@ -3,17 +3,17 @@
 trigger:
   branches:
     include:
-      - main
+      - main  # REPLACE with your default/target branch name (e.g., master, release)
   paths:
     include:
-      - devops/example1/adf-devops-cicd/**
+      - devops/example1/adf-devops-cicd/**  # REPLACE with your real ADF folder path in the repo
 
 pool:
-  vmImage: ubuntu-latest
+  vmImage: ubuntu-latest  # Or REPLACE with your self-hosted agent pool name
 
 variables:
   # Resource ID of the development factory used to validate/export the ADF project.
-  # Replace every angle-bracket placeholder before running this pipeline.
+  # REPLACE every angle-bracket placeholder with your real Azure values before running this pipeline.
   ADF_FACTORY_ID: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DataFactory/factories/<factory-name>
 
 steps:

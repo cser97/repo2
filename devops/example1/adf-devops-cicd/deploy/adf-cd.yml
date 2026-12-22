@@ -5,11 +5,11 @@ trigger: none
 resources:
   pipelines:
     - pipeline: adfBuild
-      source: ADF-CI # Must match the Azure Pipeline name created for build/adf-ci.yml.
+      source: ADF-CI  # REPLACE if you named the CI pipeline differently in Azure DevOps.
       trigger:
         branches:
           include:
-            - main
+            - main  # REPLACE with your default/target branch name
 
 stages:
   - stage: Deploy_Dev
@@ -17,10 +17,10 @@ stages:
     jobs:
       - deployment: DeployDev
         displayName: Deploy ADF to dev
-        environment: adf-dev # Create this Environment in Azure DevOps.
+        environment: adf-dev  # REPLACE with your Dev Environment name (Pipelines -> Environments)
         variables:
           # This group supplies the dev subscription, factory, SQL and service connection values.
-          - group: adf-dev-deploy
+          - group: adf-dev-deploy  # REPLACE with your Dev Variable Group name from Pipelines -> Library
         strategy:
           runOnce:
             deploy:
@@ -56,10 +56,10 @@ stages:
     jobs:
       - deployment: DeployProd
         displayName: Deploy ADF to prod
-        environment: adf-prod # Add the production approval/check to this Environment.
+        environment: adf-prod  # REPLACE with your Prod Environment name (add Approvals & checks here)
         variables:
           # This group supplies prod values; it must reference the prod service connection.
-          - group: adf-prod-deploy
+          - group: adf-prod-deploy  # REPLACE with your Prod Variable Group name from Pipelines -> Library
         strategy:
           runOnce:
             deploy:

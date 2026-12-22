@@ -1,24 +1,24 @@
 bundle:
-  name: adb_agent_starter
+  name: adb_agent_starter  # REPLACE with your real Databricks bundle/project name
 
 resources:
   jobs:
     transform_customers_job:
-      name: "[${bundle.target}] transform_customers_job"
+      name: "[${bundle.target}] transform_customers_job"  # REPLACE job name as needed
       tasks:
         - task_key: run_transform
           spark_python_task:
-            python_file: ./src/transform_customers.py
+            python_file: ./src/transform_customers.py  # REPLACE with your real Python script path
           existing_cluster_id: ${var.dev_cluster_id}
 
 variables:
   dev_cluster_id:
     description: Existing dev/test cluster ID (do not use a prod cluster)
-    default: "REPLACE_WITH_DEV_CLUSTER_ID"
+    default: "REPLACE_WITH_DEV_CLUSTER_ID"  # REPLACE with your real Dev Databricks cluster ID
 
 targets:
   dev:
     mode: development
     default: true
     workspace:
-      host: https://REPLACE_WITH_DEV_WORKSPACE.azuredatabricks.net
+      host: https://REPLACE_WITH_DEV_WORKSPACE.azuredatabricks.net  # REPLACE with your real Databricks workspace URL
