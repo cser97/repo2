@@ -1,0 +1,24 @@
+# Data Ontology & Column Lineage
+# Stored outside dbo/ and Scripts/ so Microsoft.Build.Sql ignores it during DACPAC builds.
+
+entity: Users
+source:
+  system: React App / User API
+  endpoint: POST /api/users
+target:
+  database: MyDatabase
+  table: dbo.Users
+  history_table: dbo.UsersHistory
+mappings:
+  - source_field: userEmail
+    staging_column: stg.Users_Raw.email_raw
+    final_column: dbo.Users.Email
+    transform: TRIM(LOWER(email_raw))
+  - source_field: fullName
+    staging_column: stg.Users_Raw.full_name_raw
+    final_column: dbo.Users.FullName
+    transform: direct
+  - source_field: isActive
+    staging_column: stg.Users_Raw.is_active
+    final_column: dbo.Users.IsActive
+    transform: default(1)

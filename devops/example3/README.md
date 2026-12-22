@@ -23,6 +23,8 @@ example3/
     │   └── Script.PreDeployment.sql       # Runs BEFORE schema diff is applied
     └── PostDeployment/
         └── Script.PostDeployment.sql      # Runs AFTER schema diff (seed/lookup data)
+└── metadata/
+    └── lineage.yml                        # Ontology / column lineage (ignored by DACPAC build)
 ```
 
 ---
