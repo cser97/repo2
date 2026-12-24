@@ -2,7 +2,7 @@
 param(
     [string]$VoiceName = "Prabhat",
     [string]$FallbackVoice = "Heera",
-    [int]$VoiceRate = 1,
+    [int]$VoiceRate = 0,
     [string]$TargetWindowTitle = "blank_backup"
 )
 
@@ -56,7 +56,9 @@ public class NativeInput {
     public static extern uint GetCurrentThreadId();
 
     public const byte VK_LWIN = 0x5B;
+    public const byte VK_CONTROL = 0x11;
     public const byte VK_H = 0x48;
+    public const byte VK_L = 0x4C;
     public const uint KEYEVENTF_KEYUP = 0x0002;
 
     public static void ForceForeground(IntPtr hWnd) {
@@ -80,6 +82,14 @@ public class NativeInput {
         System.Threading.Thread.Sleep(60);
         keybd_event(VK_H, 0, KEYEVENTF_KEYUP, 0);
         keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0);
+    }
+
+    public static void TriggerCtrlL() {
+        keybd_event(VK_CONTROL, 0, 0, 0);
+        keybd_event(VK_L, 0, 0, 0);
+        System.Threading.Thread.Sleep(60);
+        keybd_event(VK_L, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
     }
 }
 "@
@@ -355,12 +365,16 @@ function Focus-AntigravityWindow([bool]$FocusChat = $true) {
         $wscript.AppActivate($TargetWindowTitle) | Out-Null
         Start-Sleep -Milliseconds 350
     }
+    if ($FocusChat) {
+        [NativeInput]::TriggerCtrlL()
+        Start-Sleep -Milliseconds 250
+    }
 }
 
 $wscript = New-Object -ComObject Wscript.Shell
 
 # Setup optional built-in Windows wake-word listener
-$wakeWords = @("start", "talk", "listen", "shuru", "bolo", "begin", "speak", "hello", "cheppu", "vinu", "modalu")
+$wakeWords = @("start", "talk", "listen", "shuru", "bolo", "begin", "speak", "hello", "cheppu", "vinu", "modalu", "chat")
 $wakeRecognizer = $null
 try {
     $choices = New-Object System.Speech.Recognition.Choices ($wakeWords + @("exit", "quit"))
@@ -410,6 +424,7 @@ try {
         }
 
         $shouldExit = $false
+        $shouldFocusChat = $false
         $lastPoll = [DateTime]::Now
         while ($true) {
             if ([Console]::KeyAvailable) {
@@ -437,6 +452,7 @@ try {
                             $shouldExit = $true
                             break
                         } elseif ($heard -in $wakeWords) {
+                            $shouldFocusChat = ($heard -eq "chat")
                             Write-Host "`n[WAKE] Heard '$heard' ($conf) -> starting Win+H!" -ForegroundColor Cyan
                             break
                         }
@@ -490,8 +506,8 @@ try {
         # Refresh snapshot baseline before prompt is submitted
         $liveSnapshots = Get-RecentTranscriptSnapshots
         
-        # Bring Antigravity IDE into focus and focus chat box
-        Focus-AntigravityWindow -FocusChat $true
+        # Bring Antigravity IDE into focus and optionally focus chat box (Ctrl+L)
+        Focus-AntigravityWindow -FocusChat $shouldFocusChat
         
         # Trigger native Windows Voice Typing (Win + H)
         [NativeInput]::TriggerWinH()
